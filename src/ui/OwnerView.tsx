@@ -50,6 +50,7 @@ export function OwnerView(props: OwnerViewProps) {
     { id: 'cameras', label: 'Cameras', icon: CameraIcon },
     { id: 'equipment', label: 'Equipment', icon: DumbbellIcon },
     { id: 'analytics', label: 'Analytics', icon: ChartIcon },
+    { id: 'members', label: 'Members', icon: DashboardIcon },
   ];
 
   const todayLabel = formatHeaderDate(Date.now());
@@ -160,6 +161,8 @@ export function OwnerView(props: OwnerViewProps) {
                     ? 'Equipment Registry & Status'
                     : section === 'analytics'
                       ? 'Measured Utilization & Events'
+                      : section === 'members'
+                        ? 'Members & Invite'
                       : 'Analyzer Settings & Setup'}
             </h1>
             {section !== 'dashboard' && (
@@ -289,7 +292,7 @@ export function OwnerView(props: OwnerViewProps) {
             </section>
           )}
 
-              <div className={section === 'dashboard' ? 'gf-owner-grid gf-owner-grid--primary' : `gf-owner-camera-row${compactCameras ? ' gf-owner-camera-row--compact' : ''}`}>
+              {(section === 'dashboard' || section === 'cameras') && <div className={section === 'dashboard' ? 'gf-owner-grid gf-owner-grid--primary' : `gf-owner-camera-row${compactCameras ? ' gf-owner-camera-row--compact' : ''}`}>
                 <CameraGridCard
                   cameras={props.cameras}
                   compact={compactCameras}
@@ -304,7 +307,7 @@ export function OwnerView(props: OwnerViewProps) {
                   onSelectEquipment={selectEquipment}
                   onManualReport={props.onManualReport}
                 />}
-              </div>
+              </div>}
 
           {section === 'dashboard' && (
             <>
@@ -387,13 +390,21 @@ export function OwnerView(props: OwnerViewProps) {
             </div>
           )}
 
+          {section === 'members' && (
+            <div className="gf-owner-stack">
+              {props.management ?? <div className="gf-card"><p>Member management is not available until an owner workspace is connected.</p></div>}
+              {props.memberInvite}
+            </div>
+          )}
+
           {(section === 'dashboard' || section === 'analytics') && props.advice}
           {props.setup !== null && (
             <section
               className="gf-card gf-setup-card"
               aria-label="Analyzer setup"
-              hidden={section === 'equipment' || section === 'analytics'}
+              hidden={section === 'equipment' || section === 'analytics' || section === 'members'}
             >
+              {section === 'settings' && props.management}
               {props.setup}
             </section>
           )}

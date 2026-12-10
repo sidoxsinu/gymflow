@@ -4,6 +4,7 @@ import type { ConnectionState, OwnerViewProps } from '../../../shared/views.js';
 import { CameraSurface } from '../cameras/CameraSurface.js';
 import { OwnerSession } from './session.js';
 import { OwnerSetup } from './OwnerSetup.js';
+import { MemberPairing } from './MemberPairing.js';
 import './owner-controls.css';
 
 export function useOwnerController(input: { snapshot: Snapshot | null; connection: ConnectionState }): OwnerViewProps {
@@ -40,7 +41,7 @@ export function useOwnerController(input: { snapshot: Snapshot | null; connectio
           session.saveZone({ id: existing?.id ?? `Z-${crypto.randomUUID()}`, cameraId: camera.id, equipmentId, rect, enabled: true });
         }} />,
     })),
-    utilization: session.utilization, events: session.events, setup: <OwnerSetup session={session} />, error: session.error ?? session.storageWarning,
+    utilization: session.utilization, events: session.events, setup: <OwnerSetup session={session} />, memberInvite: <MemberPairing urls={session.memberUrls} />, error: session.error ?? session.storageWarning,
     onAddCamera: () => showSetup(), onRemoveCamera: (id) => session.stopCamera(id), onEditZones: showSetup,
     onSelectEquipment: (id) => { session.selectedEquipmentId = id; showSetup(); },
     onManualReport: (id, status) => session.report(id, status),

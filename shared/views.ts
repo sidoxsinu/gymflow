@@ -9,7 +9,7 @@ export interface CameraViewModel {
   zoneIds: string[]; lastFrameAgeMs: number | null; inferenceFps: number | null;
   error: string | null; preview: ReactNode;
 }
-export type OwnerNavSection = 'dashboard' | 'cameras' | 'equipment' | 'analytics' | 'settings';
+export type OwnerNavSection = 'dashboard' | 'cameras' | 'equipment' | 'analytics' | 'members' | 'settings';
 export interface OwnerViewProps {
   advice?: ReactNode;
   activeSection?: OwnerNavSection;
@@ -17,7 +17,7 @@ export interface OwnerViewProps {
   gymName: string; mode: Snapshot['mode']; connection: ConnectionState;
   machines: PublicMachine[]; cameras: CameraViewModel[];
   utilization: ObservedUtilization[]; events: EquipmentEvent[];
-  setup: ReactNode; error: string | null;
+  setup: ReactNode; management?: ReactNode; memberInvite?: ReactNode; error: string | null;
   onAddCamera: () => void; onRemoveCamera: (cameraId: string) => void;
   onEditZones: (cameraId: string) => void; onSelectEquipment: (equipmentId: string) => void;
   onManualReport: (equipmentId: string, status: Exclude<MachineStatus, 'unknown'>) => void;

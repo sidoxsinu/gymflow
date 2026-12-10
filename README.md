@@ -8,7 +8,6 @@ GymFlow connects live camera-based equipment occupancy detection with adaptive m
 - **Interactive Judge Demo (No Setup):** [https://gymflow-fgox.onrender.com/demo](https://gymflow-fgox.onrender.com/demo)
 - **Gym Owner Console:** [https://gymflow-fgox.onrender.com/owner](https://gymflow-fgox.onrender.com/owner)
 - **Member App (Join via QR or Profile):** [https://gymflow-fgox.onrender.com/workout](https://gymflow-fgox.onrender.com/workout)
-- **Demo Gym Direct Join Link (`GymFlow Demo Studio`):** [https://gymflow-fgox.onrender.com/workout?join=2409449d165393e1b3025906](https://gymflow-fgox.onrender.com/workout?join=2409449d165393e1b3025906)
 - **Home Workout Mode:** [https://gymflow-fgox.onrender.com/home](https://gymflow-fgox.onrender.com/home)
 - **Searchable Exercise Library:** [https://gymflow-fgox.onrender.com/exercises](https://gymflow-fgox.onrender.com/exercises)
 - **Remote Camera Node (QR-paired):** [https://gymflow-fgox.onrender.com/camera](https://gymflow-fgox.onrender.com/camera)
@@ -25,8 +24,8 @@ GymFlow connects live camera-based equipment occupancy detection with adaptive m
 ## Key Features
 
 - **Gym Owner Console (`/owner`):**
-  - Guided 4-step **Quick Setup** checklist (`Gym -> Equipment -> Camera & Zones -> Share Member QR`).
-  - Create and manage gyms (`POST /api/gyms`, `PUT /api/gym`) with per-gym owner authentication tokens and optional passcode protection.
+  - Guided 4-step **Quick Setup** checklist (`Connect camera -> Identify equipment -> Map zones -> Invite members`).
+  - Create and manage gyms (`POST /api/gyms`, `PUT /api/gym`) with owner email/password accounts and per-gym tenant checks. Legacy passcodes remain server-side only for local compatibility.
   - Add, edit, categorize, search, filter, and remove equipment (`GET/PUT /api/owner/config`) persisted in Supabase Postgres.
   - Browser-based **COCO-SSD** person detection (`@tensorflow/tfjs` + `@tensorflow-models/coco-ssd`) across built-in webcams, USB cameras, consented local recordings, and **QR-paired smartphone/external camera nodes (`/camera`)** over HTTPS, plus RTSP/ONVIF stream bridge guidance for IP cameras.
   - **OpenAI Vision Equipment Scan (`/api/local/vision`):** Upload or capture a still photo to detect and categorize gym equipment with owner confirmation.
@@ -46,7 +45,7 @@ GymFlow connects live camera-based equipment occupancy detection with adaptive m
 
 - **Frontend:** React 19, TypeScript, Vite 8, installable PWA (`manifest.webmanifest`, `sw.js`, vector icons), plain CSS (`#F5F5F5` / `#FFFFFF` / `#232323` / `#D4F19B` design system) responsive across mobile, tablet, and desktop.
 - **Backend & Real-Time:** Node.js 24, Express 5, Zod validation, SSE (`/api/events`), fixed-window per-IP + daily OpenAI budget rate limiting (`server/rate-limit.ts`).
-- **Database & Persistence:** Supabase Postgres (`gyms`, `gym_members`, `gym_configs`, `workout_sessions`, `equipment_events`, `relay_snapshots`) with Row Level Security (`supabase/migrations/`).
+- **Database & Persistence:** Supabase Postgres (`gyms`, `gym_members`, `gym_configs`, `gym_owners`, `workout_sessions`, `equipment_events`, `relay_snapshots`) with Row Level Security (`supabase/migrations/`). Local JSON remains a resilient development fallback.
 - **AI & Vision:**
   - Client-side TensorFlow.js COCO-SSD person detection (video stays local in the browser; only machine occupancy metadata is sent).
   - Server-side OpenAI `gpt-4.1-mini` structured JSON outputs for equipment photo recognition, natural-language workout selection, and owner action prioritization.
@@ -65,9 +64,9 @@ This installs dependencies if needed, initializes `.env`, builds client & server
 
 - `PORT` — HTTP server port (defaults to `8787`)
 - `ANALYZER_TOKEN` — 32–256 character URL-safe secret for analyzer snapshot writes (run `npm run env:init`)
-- `PUBLIC_HOSTED` / `PUBLIC_ORIGIN` / `OWNER_PASSCODE` — hosted HTTPS mode, public QR origin, and optional admin passcode
+- `PUBLIC_HOSTED` / `PUBLIC_ORIGIN` — hosted HTTPS mode and public QR origin. `OWNER_PASSCODE` is a legacy server-only fallback and is never shown in the normal owner flow.
 - `OPENAI_API_KEY`, `VISION_ENABLED=1`, `WORKOUT_AI_ENABLED=1`, `OPENAI_DAILY_LIMIT` — OpenAI structured vision & workout endpoints
-- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVER_EMAIL`, `SUPABASE_SERVER_PASSWORD` — server-side Supabase Postgres persistence
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVER_EMAIL`, `SUPABASE_SERVER_PASSWORD` — server-side Supabase Postgres persistence, including owner accounts
 
 ### Verification Commands
 
@@ -92,5 +91,6 @@ The repository includes [`render.yaml`](render.yaml) for one-click Blueprint dep
 ## Current Limitations
 
 - Render Free tier sleeps after 15 minutes of inactivity (~30–50s cold wake on first visit).
+- New hosted owner workspaces start empty; use `/demo` only for an explicitly labeled simulated sample.
 - COCO-SSD person detection accuracy depends on camera angle, lighting, and non-overlapping zone rectangles; obstructed or unmonitored equipment remains `Unknown` rather than assuming availability.
 - Physical iPhone camera/Safari multi-device pairing on the Render HTTPS URL was verified via live API/SSE/QR checks; live multi-device iPhone camera + Safari walkthrough should be tested directly on physical hardware during the demo.

@@ -46,6 +46,128 @@
   font-variant-numeric: tabular-nums;
 }
 
+.gf-guided-setup {
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  padding: 22px;
+  margin-bottom: 16px;
+}
+
+.gf-guided-setup .gf-setup-heading {
+  align-items: flex-start;
+}
+
+.gf-guided-setup h2 {
+  margin-top: 4px;
+  font-size: 20px;
+}
+
+.gf-setup-status {
+  border-radius: var(--pill);
+  padding: 7px 11px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.gf-guided-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.gf-guided-step {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-height: 78px;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--background);
+  text-align: left;
+  transition: border-color 160ms ease, transform 160ms ease, background 160ms ease;
+}
+
+.gf-guided-step:hover,
+.gf-guided-step:focus-visible {
+  border-color: var(--accent-strong);
+  transform: translateY(-1px);
+}
+
+.gf-guided-step.is-done {
+  background: #f4f9eb;
+  border-color: #c9df9d;
+}
+
+.gf-guided-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.gf-guided-step.is-done .gf-guided-number {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.gf-guided-step strong,
+.gf-guided-step small {
+  display: block;
+}
+
+.gf-guided-step strong {
+  font-size: 13px;
+}
+
+.gf-guided-step small {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.gf-guided-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.gf-advanced-tools {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.gf-advanced-tools summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .gf-guided-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .gf-guided-setup { padding: 16px; }
+  .gf-guided-steps { grid-template-columns: minmax(0, 1fr); }
+  .gf-guided-actions { align-items: flex-start; flex-direction: column; }
+}
+
 /* Reset foundation.css element defaults inside presentation containers */
 .gf-owner main,
 .gf-member main,
