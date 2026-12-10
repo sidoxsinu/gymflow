@@ -5,6 +5,24 @@ import type { MachineMemory } from '../occupancy/engine.js';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 describe('owner source recovery safety', () => {
+  it('confirms equipment using canonical IDs without inventing zones or availability', () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
+    const session = new OwnerSession();
+    session.config.cameras = [{ id: 'C1', name: 'Front', mode: 'live' }, { id: 'C2', name: 'Side', mode: 'live' }];
+    expect(session.confirmEquipmentSetup({ cameraId: 'C1', equipmentId: 'M001', name: 'Ignored AI label', category: 'strength' })).toBe(true);
+    expect(session.config.equipment).toHaveLength(4); expect(session.selectedEquipmentId).toBe('M001');
+    expect(session.confirmEquipmentSetup({ cameraId: 'C2', equipmentId: 'M001', name: 'Same physical bench', category: 'strength' })).toBe(true);
+    expect(session.config.equipment).toHaveLength(4); expect(session.selectedCameraId).toBe('C2');
+    expect(session.confirmEquipmentSetup({ cameraId: 'C2', name: 'Treadmill', category: 'cardio' })).toBe(true);
+    expect(session.config.equipment).toHaveLength(5);
+    expect(session.config.equipment.find((equipment) => equipment.id === session.selectedEquipmentId)?.name).toBe('Treadmill');
+    expect(session.config.zones).toEqual([]); expect(session.machines.every((machine) => machine.status === 'unknown')).toBe(true);
+    const working = session.config;
+    expect(session.confirmEquipmentSetup({ cameraId: 'C2', name: '<invalid>', category: 'cardio' })).toBe(false);
+    expect(session.config).toBe(working);
+    expect(session.confirmEquipmentSetup({ cameraId: 'missing', name: 'Bench', category: 'strength' })).toBe(false);
+    expect(session.confirmEquipmentSetup({ cameraId: 'C2', equipmentId: 'missing', name: 'Bench', category: 'strength' })).toBe(false);
+  });
   it('remains usable when acquiring localStorage itself is blocked', () => {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('Synthetic blocked storage'); } });

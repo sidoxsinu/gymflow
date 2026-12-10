@@ -6,10 +6,19 @@ import { analyzerSnapshotSchema, SSE_HEARTBEAT_MS } from '../shared/api.js';
 import { createRelay, ProducerConflict } from './relay.js';
 import type { Relay } from './relay.js';
 import { getModelAsset, validModelFile } from './model.js';
+import { demoLatency } from './demo-latency.js';
+import { isLocalOwnerRequest, memberUrls } from './local-session.js';
+import qrcode from 'qrcode-generator';
+import { gymStore } from './gym.js';
+import { createVisionRouter } from './vision.js';
+import { createWorkoutAiRouter } from './workout-ai.js';
+import { createAdviceRouter } from './advice.js';
 
 export interface AppOptions {
   token: string; relay?: Relay; staticDirectory?: string;
   heartbeatMs?: number; tickMs?: number; maxClients?: number;
+  demoMeasurements?: boolean;
+  gymDataFile?: string;
 }
 
 export function createApp(options: AppOptions) {
@@ -17,6 +26,7 @@ export function createApp(options: AppOptions) {
   const expectedToken = createHash('sha256').update(options.token).digest();
   const app = express();
   const relay = options.relay ?? createRelay();
+  const gym = gymStore(options.gymDataFile);
   const clients = new Set<Response>();
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
@@ -26,6 +36,27 @@ export function createApp(options: AppOptions) {
     next();
   });
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  const measurement = options.demoMeasurements ? demoLatency(relay) : null;
+  if (measurement) app.use('/api/demo/latency', measurement.router);
+  app.use('/api', gym.router);
+  app.use('/api/local/vision', createVisionRouter());
+  app.use('/api/workout-ai', gym.authorizeAi, createWorkoutAiRouter());
+  app.use('/api/advice', gym.authorizeAi, createAdviceRouter());
+  // Local machine possession is the owner boundary. LAN clients never receive this key.
+  // Exact Host/Origin + a non-simple header block DNS rebinding and cross-site browser requests.
+  app.post('/api/local/session', (req, res) => {
+    if (!isLocalOwnerRequest(req) || req.get('X-GymFlow-Local') !== '1') { res.sendStatus(403); return; }
+    res.json({ token: options.token, memberUrls: memberUrls(req.socket.localPort ?? 8787) });
+  });
+  app.get('/api/local/member-qr.svg', (req, res) => {
+    if (!isLocalOwnerRequest(req, false)) { res.sendStatus(403); return; }
+    const url = req.query.url;
+    const bases = memberUrls(req.socket.localPort ?? 8787);
+    const allowed = [...bases, ...bases.map((base) => `${base}?join=${gym.gym()?.joinCode ?? ''}`)];
+    if (typeof url !== 'string' || !allowed.includes(url)) { res.sendStatus(400); return; }
+    const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+    res.type('image/svg+xml').send(qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true }));
+  });
   app.get('/api/health', (_req, res) => { res.json(relay.heartbeat()); });
   app.get('/api/snapshot', (_req, res) => { res.json(relay.snapshot()); });
   app.get('/api/model/:file', async (req, res) => {
@@ -96,6 +127,7 @@ export function createApp(options: AppOptions) {
   }, options.heartbeatMs ?? SSE_HEARTBEAT_MS);
   tick.unref(); heartbeat.unref();
   function close() {
+    measurement?.close();
     clearInterval(tick); clearInterval(heartbeat);
     for (const client of clients) client.end();
     clients.clear();

@@ -18,7 +18,12 @@ type MemberTab = 'home' | 'workout' | 'plan' | 'profile';
 
 /** Presentational member experience matching approved mobile design & frozen MemberViewProps. */
 export function MemberView(props: MemberViewProps) {
-  const [tab, setTab] = useState<MemberTab>('home');
+  const homeMode = props.plan?.mode === 'home' || (!props.plan && props.preferredMode === 'home');
+  const [tab, setTabState] = useState<MemberTab>('home');
+  function setTab(next: MemberTab) {
+    setTabState(next);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
+  }
 
   const navItems: { id: MemberTab; label: string; icon: typeof HomeIcon }[] = [
     { id: 'home', label: 'Home', icon: HomeIcon },
@@ -44,7 +49,7 @@ export function MemberView(props: MemberViewProps) {
             <>
               <BrandWordmark />
               <div className="gf-member-header-right">
-                <ConnectionPill connection={props.connection} mode={props.mode} compact />
+                <>{homeMode ? <span className="gf-machine-meta">Home · local</span> : <ConnectionPill connection={props.connection} mode={props.mode} compact />}</>
                 <button
                   type="button"
                   className="gf-circle-icon-btn"
@@ -66,7 +71,7 @@ export function MemberView(props: MemberViewProps) {
                 <ChevronLeftIcon size={20} />
               </button>
               <h1 className="gf-member-bar-title">{pageTitle}</h1>
-              <ConnectionPill connection={props.connection} mode={props.mode} compact />
+              <>{homeMode ? <span className="gf-machine-meta">Home · local</span> : <ConnectionPill connection={props.connection} mode={props.mode} compact />}</>
             </>
           )}
         </header>
@@ -76,7 +81,9 @@ export function MemberView(props: MemberViewProps) {
             <h1 className="gf-visually-hidden">{props.gymName} Member Home</h1>
           )}
 
-          <ModeNotice mode={props.mode} compact />
+          {!homeMode && <ModeNotice mode={props.mode} compact />}
+
+          {props.aiGeneration?.message && <div className="gf-warning-banner" role="status">{props.aiGeneration.message}</div>}
 
           {props.error && (
             <div className="gf-error-banner" role="alert">
@@ -88,10 +95,12 @@ export function MemberView(props: MemberViewProps) {
             <MemberHomeTab
               machines={props.machines}
               plan={props.plan}
+              preferredMode={props.preferredMode}
               recommendation={props.recommendation}
               connection={props.connection}
               mode={props.mode}
               nowMs={props.nowMs}
+              history={props.history}
               onStart={props.onStart}
               onOpenWorkout={() => setTab('workout')}
               onOpenPlan={() => setTab('plan')}
@@ -105,6 +114,13 @@ export function MemberView(props: MemberViewProps) {
               recommendation={props.recommendation}
               connection={props.connection}
               nowMs={props.nowMs}
+              homeSetup={props.homeSetup}
+              onLogInterval={props.onLogInterval}
+              onLogSet={props.onLogSet}
+              homeAlternatives={props.homeAlternatives}
+              onSubstitute={props.onSubstitute}
+              onRankAlternatives={props.onRankAlternatives}
+              alternativeAdvice={props.alternativeAdvice}
               onApplyReroute={props.onApplyReroute}
               onStart={props.onStart}
               onComplete={props.onComplete}
@@ -115,11 +131,17 @@ export function MemberView(props: MemberViewProps) {
 
           {tab === 'plan' && (
             <MemberPlanTab
+              preferredMode={props.preferredMode}
+              profile={props.profile}
               templates={props.templates}
               machines={props.machines}
               currentPlan={props.plan}
+              homeSetup={props.homeSetup}
               connection={props.connection}
               mode={props.mode}
+              aiGeneration={props.aiGeneration}
+              onGenerateAiPlan={props.onGenerateAiPlan}
+              onPreviewBudgetChange={props.onPreviewBudgetChange}
               onCreatePlan={props.onCreatePlan}
               onPlanCreated={() => setTab('workout')}
             />
@@ -127,25 +149,28 @@ export function MemberView(props: MemberViewProps) {
 
           {tab === 'profile' && (
             <section className="gf-m-stack" aria-label="Session details">
+              {props.profileSlot}
               <div className="gf-m-card gf-profile-card">
                 <h2>{props.gymName}</h2>
                 <p className="gf-m-subtitle">
-                  Real-time workout guidance connected over local gym Wi-Fi.
+                  {homeMode ? 'Local home workout using your declared equipment and space.' : 'Real-time workout guidance connected over local gym Wi-Fi.'}
                 </p>
 
                 <dl className="gf-detail-grid gf-detail-grid--stacked">
                   <div>
-                    <dt>Relay Connection</dt>
-                    <dd>{connectionLabel(props.connection)}</dd>
+                    <dt>{homeMode ? 'Connection' : 'Relay Connection'}</dt>
+                    <dd>{homeMode ? 'Local (no gym relay required)' : connectionLabel(props.connection)}</dd>
                   </div>
                   <div>
                     <dt>Source Mode</dt>
-                    <dd>{modeLabel(props.mode)}</dd>
+                    <dd>{homeMode ? 'Home · self-reported' : modeLabel(props.mode)}</dd>
                   </div>
-                  <div>
-                    <dt>Monitored Machines</dt>
-                    <dd className="gf-num">{props.machines.length}</dd>
-                  </div>
+                  {!homeMode && (
+                    <div>
+                      <dt>Monitored Machines</dt>
+                      <dd className="gf-num">{props.machines.length}</dd>
+                    </div>
+                  )}
                   <div>
                     <dt>Active Local Plan</dt>
                     <dd>{props.plan ? props.plan.name : 'None'}</dd>

@@ -180,7 +180,7 @@ export function computeOwnerSummary(input: {
       description:
         connection === 'stale'
           ? 'Published snapshots have aged past TTL; member phones treat status as unknown.'
-          : 'Connect the owner analyzer key in setup to publish equipment status to member phones.',
+          : 'The local relay reconnects automatically. Open setup to check the camera or local connection.',
       actionLabel: 'Open Setup',
       actionType: 'add-camera',
     });
@@ -225,8 +225,8 @@ export function computeOwnerSummary(input: {
       alerts.push({
         id: `blind-${machine.id}`,
         severity: 'info',
-        title: `Unmapped blind spot: ${machine.name}`,
-        description: `${machine.id} has no active camera observation. Map a zone or file a 2-min manual report.`,
+        title: `No fresh evidence: ${machine.name}`,
+        description: `${machine.id} has no reliable current observation. Check source health and calibration, or file a staff-verified 2-min report.`,
         actionLabel: 'Configure',
         actionType: 'select-equipment',
         targetId: machine.id,
@@ -245,7 +245,7 @@ export function computeOwnerSummary(input: {
       id: `demand-${busiestMachine.machine.id}`,
       severity: 'info',
       title: `High observed demand: ${busiestMachine.machine.name}`,
-      description: `Occupied ${pct}% of ${Math.round(busiestMachine.utilization.knownSeconds)}s known observation time.`,
+      description: `Occupied ${pct}% of ${Math.round(busiestMachine.utilization.knownSeconds)}s known observation time. Offer members another suitable station and check whether a duplicate station would help. This is a session observation, not a demand forecast.`,
       actionLabel: 'Inspect',
       actionType: 'select-equipment',
       targetId: busiestMachine.machine.id,

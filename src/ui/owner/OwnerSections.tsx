@@ -28,21 +28,22 @@ import { StatusPill } from '../components.js';
 
 export function CameraGridCard({
   cameras,
+  compact = false,
   onAddCamera,
   onEditZones,
   onRemoveCamera,
 }: {
   cameras: CameraViewModel[];
+  compact?: boolean;
   onAddCamera: () => void;
   onEditZones: (cameraId: string) => void;
   onRemoveCamera: (cameraId: string) => void;
 }) {
   const [filter, setFilter] = useState<string>('all');
-  const visibleCameras =
-    filter === 'all' ? cameras : cameras.filter((camera) => camera.id === filter);
+  const effectiveFilter = cameras.some((camera) => camera.id === filter) ? filter : 'all';
 
   return (
-    <section className="gf-card gf-card--cameras" aria-labelledby="gf-cameras-heading">
+    <section className={`gf-card gf-card--cameras${compact ? ' gf-card--cameras-compact' : ''}`} aria-labelledby="gf-cameras-heading">
       <div className="gf-card-head">
         <div className="gf-card-title-group">
           <span className="gf-icon-badge" aria-hidden="true">
@@ -50,24 +51,24 @@ export function CameraGridCard({
           </span>
           <div>
             <div className="gf-title-row">
-              <h2 id="gf-cameras-heading">Live Camera Analysis</h2>
+              <h2 id="gf-cameras-heading">Camera Analysis</h2>
               <span className="gf-inline-tag">
                 <span className="gf-dot" aria-hidden="true" />
                 {cameras.filter((c) => c.health === 'online').length} active
               </span>
             </div>
             <p className="gf-card-sub">
-              Local person detection and zone occupancy across configured camera views.
+              {compact ? 'Previews stay active while you work. Video remains on this Mac.' : 'Local person detection and zone occupancy across configured camera views.'}
             </p>
           </div>
         </div>
         <div className="gf-card-actions">
           {cameras.length > 1 && (
-            <div className="gf-filter-pills" role="group" aria-label="Filter cameras">
+            <div className="gf-filter-pills" role="group" aria-label="Focus camera">
               <button
                 type="button"
-                className={`gf-pill-tab ${filter === 'all' ? 'is-active' : ''}`}
-                aria-pressed={filter === 'all'}
+                className={`gf-pill-tab ${effectiveFilter === 'all' ? 'is-active' : ''}`}
+                aria-pressed={effectiveFilter === 'all'}
                 onClick={() => setFilter('all')}
               >
                 All Views
@@ -76,8 +77,8 @@ export function CameraGridCard({
                 <button
                   key={cam.id}
                   type="button"
-                  className={`gf-pill-tab ${filter === cam.id ? 'is-active' : ''}`}
-                  aria-pressed={filter === cam.id}
+                  className={`gf-pill-tab ${effectiveFilter === cam.id ? 'is-active' : ''}`}
+                  aria-pressed={effectiveFilter === cam.id}
                   onClick={() => setFilter(cam.id)}
                 >
                   {cam.name}
@@ -92,25 +93,27 @@ export function CameraGridCard({
         </div>
       </div>
 
-      {visibleCameras.length === 0 ? (
-        <div className="gf-empty-box">
-          <CameraIcon size={24} />
-          <p className="gf-empty-title">No camera sources running</p>
-          <p className="gf-empty-desc">
-            Video stays on this Mac. Add a local webcam or a labeled prerecorded video in
-            setup to run person detection and zone mapping.
-          </p>
-          <button type="button" className="gf-btn gf-btn--primary" onClick={onAddCamera}>
-            <PlusIcon size={16} />
-            <span>Configure Camera Source</span>
-          </button>
-        </div>
+      {cameras.length === 0 ? (
+        compact ? null : (
+          <div className="gf-empty-box">
+            <CameraIcon size={24} />
+            <p className="gf-empty-title">No camera sources running</p>
+            <p className="gf-empty-desc">
+              Video stays on this Mac. Add a local webcam or a labeled prerecorded video in
+              setup to run person detection and zone mapping.
+            </p>
+            <button type="button" className="gf-btn gf-btn--primary" onClick={onAddCamera}>
+              <PlusIcon size={16} />
+              <span>Configure Camera Source</span>
+            </button>
+          </div>
+        )
       ) : (
         <div
-          className={`gf-camera-grid ${visibleCameras.length === 1 ? 'gf-camera-grid--single' : ''}`}
+          className={`gf-camera-grid ${cameras.length === 1 ? 'gf-camera-grid--single' : ''}${effectiveFilter !== 'all' ? ' gf-camera-grid--focused' : ''}`}
         >
-          {visibleCameras.map((camera) => (
-            <article key={camera.id} className="gf-camera-panel">
+          {cameras.map((camera) => (
+            <article key={camera.id} className={`gf-camera-panel${effectiveFilter !== 'all' ? camera.id === effectiveFilter ? ' gf-camera-panel--focused' : ' gf-camera-panel--secondary' : ''}`}>
               <div className="gf-camera-top">
                 <div className="gf-camera-ident">
                   <CameraIcon size={15} />
@@ -154,11 +157,11 @@ export function CameraGridCard({
                   <button
                     type="button"
                     className="gf-btn gf-btn--xs gf-btn--ghost gf-btn--danger"
-                    aria-label={`Remove camera ${camera.name}`}
+                    aria-label={`Stop camera ${camera.name}`}
                     onClick={() => onRemoveCamera(camera.id)}
                   >
                     <TrashIcon size={15} />
-                    <span>Remove</span>
+                    <span>Stop</span>
                   </button>
                 </div>
               </div>
@@ -666,7 +669,7 @@ export function ZoneCoverageCard({
                       <CameraIcon size={13} />
                       <span>
                         {noSource
-                          ? 'Unmapped'
+                          ? 'No fresh evidence'
                           : machine.source === 'manual'
                             ? 'Manual'
                             : 'Mapped'}

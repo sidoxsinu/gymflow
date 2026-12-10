@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { PublicMachine, MachineStatus } from '../../../shared/api.js';
 import type { Exercise, RerouteProposal, WorkoutPlan } from '../../../shared/domain.js';
-import type { ConnectionState } from '../../../shared/views.js';
+import { ExerciseSetTracker } from './ExerciseSetTracker.js';
+import type { MemberViewProps, ConnectionState } from '../../../shared/views.js';
 import { formatDurationSeconds } from '../format.js';
 import {
   AlertIcon,
@@ -14,27 +15,37 @@ import {
   UnlockIcon,
 } from '../icons.js';
 import { StatusPill } from '../components.js';
+import { elapsedWorkoutSeconds } from './workoutTiming.js';
+import { manualSourceLabel } from './equipmentSource.js';
+import { homeExerciseBlock } from '../../features/home/home.js';
+import type { HomeSetup } from '../../features/home/home.js';
 
 function resolveExerciseStatus(
   exercise: Exercise,
   machines: PublicMachine[],
   connection: ConnectionState,
-): { status: MachineStatus; reason: string } {
+  home: boolean,
+  homeSetup?: HomeSetup,
+): { status: MachineStatus; reason: string; source: PublicMachine['source'] | null } {
+  if (home) {
+    const blocked = homeExerciseBlock(exercise, homeSetup);
+    return { status: blocked ? 'unknown' : 'available', reason: blocked ?? 'Fits self-reported home equipment and space.', source: null };
+  }
   if (exercise.eligibleEquipmentIds.length === 0) {
-    return { status: 'available', reason: 'No gym machine required.' };
+    return { status: 'available', reason: 'No gym machine required.', source: null };
   }
   const linked = machines.filter((m) => exercise.eligibleEquipmentIds.includes(m.id));
   if (linked.length === 0) {
-    return { status: 'unknown', reason: 'Linked machine not in current snapshot.' };
+    return { status: 'unknown', reason: 'Linked machine not in current snapshot.', source: null };
   }
   if (connection !== 'live') {
-    return { status: 'unknown', reason: 'Connection is stale or offline.' };
+    return { status: 'unknown', reason: 'Connection is stale or offline.', source: linked[0]?.source ?? null };
   }
   const available = linked.find((m) => m.status === 'available' && !m.conflict);
-  if (available) return { status: 'available', reason: available.reason };
+  if (available) return { status: 'available', reason: available.reason, source: available.source };
   const occupied = linked.find((m) => m.status === 'occupied' && !m.conflict);
-  if (occupied) return { status: 'occupied', reason: occupied.reason };
-  return { status: 'unknown', reason: linked[0]?.reason ?? 'Status unknown.' };
+  if (occupied) return { status: 'occupied', reason: occupied.reason, source: occupied.source };
+  return { status: 'unknown', reason: linked[0]?.reason ?? 'Status unknown.', source: linked[0]?.source ?? null };
 }
 
 export function MemberWorkoutTab({
@@ -43,6 +54,13 @@ export function MemberWorkoutTab({
   recommendation,
   connection,
   nowMs,
+  homeSetup,
+  onLogSet,
+  onLogInterval,
+  homeAlternatives = [],
+  onSubstitute,
+  onRankAlternatives,
+  alternativeAdvice,
   onApplyReroute,
   onStart,
   onComplete,
@@ -54,6 +72,13 @@ export function MemberWorkoutTab({
   recommendation: RerouteProposal | null;
   connection: ConnectionState;
   nowMs: number;
+  homeSetup?: HomeSetup;
+  onLogSet?: MemberViewProps['onLogSet'];
+  onLogInterval?: MemberViewProps['onLogInterval'];
+  homeAlternatives?: MemberViewProps['homeAlternatives'];
+  onSubstitute?: MemberViewProps['onSubstitute'];
+  onRankAlternatives?: MemberViewProps['onRankAlternatives'];
+  alternativeAdvice?: MemberViewProps['alternativeAdvice'];
   onApplyReroute: (proposalId: string) => void;
   onStart: (exerciseId: string) => void;
   onComplete: (exerciseId: string) => void;
@@ -85,8 +110,7 @@ export function MemberWorkoutTab({
   const completedCount = plan.exercises.filter((e) => e.state === 'completed').length;
   const inProgress = plan.exercises.find((e) => e.state === 'in-progress') ?? null;
   const firstPending = plan.exercises.find((e) => e.state === 'pending') ?? null;
-  const elapsedSeconds =
-    plan.startedAtMs !== undefined ? Math.max(0, (nowMs - plan.startedAtMs) / 1000) : 0;
+  const elapsedSeconds = elapsedWorkoutSeconds(plan, nowMs);
 
   const remainingExercises = plan.exercises.filter((e) => e.state !== 'completed');
   const remainingSeconds = remainingExercises.reduce((sum, ex, idx) => {
@@ -127,6 +151,8 @@ export function MemberWorkoutTab({
 
   return (
     <div className="gf-m-stack">
+      <p className="gf-machine-meta">{plan.generation === 'ai-selection' ? 'AI-selected from curated exercises · doses unchanged' : 'Rule-based curated plan'}</p>
+      {plan.mode === 'home' && <div className="gf-m-card"><p className="gf-m-subtitle">Home · self-reported equipment and space. No gym camera data is used.</p><button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={onOpenPlan}>Edit Home Setup</button></div>}
       <section className="gf-m-card gf-m-workout-summary" aria-label="Workout timing summary">
         <div className="gf-ring-wrap">
           <svg width="68" height="68" viewBox="0 0 68 68" aria-hidden="true">
@@ -169,6 +195,11 @@ export function MemberWorkoutTab({
         </div>
       </section>
 
+      {homeAlternatives.length > 0 && onRankAlternatives && <section className="gf-m-card">
+        <h3>Find a suitable alternative</h3><p className="gf-m-subtitle">Compare the eligible replacements below using your goal and experience. Your current workout stays intact until you accept.</p>
+        <button type="button" className="gf-btn gf-btn--secondary" disabled={alternativeAdvice?.busy} onClick={onRankAlternatives}>{alternativeAdvice?.busy ? 'Comparing…' : 'Compare alternatives with AI'}</button>
+        {alternativeAdvice?.message && <p role="status" className="gf-m-subtitle">{alternativeAdvice.message}</p>}
+      </section>}
       {restLeftSec > 0 && (
         <div className="gf-rest-banner" role="status">
           <ClockIcon size={16} />
@@ -185,7 +216,7 @@ export function MemberWorkoutTab({
         </div>
       )}
 
-      {connection !== 'live' && (
+      {plan.mode === 'gym' && connection !== 'live' && (
         <div className="gf-warning-banner" role="status">
           <AlertIcon size={16} />
           <span>
@@ -214,7 +245,7 @@ export function MemberWorkoutTab({
         </section>
       )}
 
-      {recommendation && recommendation.blocked && !orderChanged && !inProgress && (
+      {recommendation && recommendation.blocked && !orderChanged && !inProgress && restLeftSec === 0 && (
         <div className="gf-blocked-card" role="status">
           <AlertIcon size={17} />
           <div>
@@ -230,14 +261,14 @@ export function MemberWorkoutTab({
           const isCurrent = exercise.state === 'in-progress';
           const isFirstPending = firstPending?.id === exercise.id && !inProgress;
           const isExpanded = expandedId === exercise.id;
-          const resolved = resolveExerciseStatus(exercise, machines, connection);
+          const resolved = resolveExerciseStatus(exercise, machines, connection, plan.mode === 'home', homeSetup);
           const prereqsMet = exercise.prerequisites.every((pid) =>
             plan.exercises.some((c) => c.id === pid && c.state === 'completed'),
           );
           const earliestReady = (exercise.earliestStartMs ?? 0) <= nowMs;
           const canStart =
             isFirstPending &&
-            connection === 'live' &&
+            (plan.mode === 'home' || connection === 'live') &&
             restLeftSec === 0 &&
             prereqsMet &&
             earliestReady &&
@@ -276,9 +307,12 @@ export function MemberWorkoutTab({
                       )}
                     </div>
                     <span className="gf-exercise-meta gf-num">
-                      {exercise.sets} sets × {exercise.reps ?? 10} reps · ~
+                      {exercise.reps !== undefined ? `${exercise.sets} sets × ${exercise.reps} reps` : `${exercise.sets} timed interval`} · ~
                       {Math.max(1, Math.round(exercise.durationSec / 60))} min
                     </span>
+                    {manualSourceLabel(resolved.source) && (
+                      <span className="gf-machine-meta">{manualSourceLabel(resolved.source)}</span>
+                    )}
                   </div>
 
                   <div className="gf-exercise-right">
@@ -326,7 +360,7 @@ export function MemberWorkoutTab({
                         onClick={() => onComplete(exercise.id)}
                       >
                         <CheckIcon size={15} />
-                        <span>Complete Exercise</span>
+                        <span>{onLogSet && (exercise.loggedSets?.length ?? 0) < exercise.sets ? 'Finish Exercise Early' : 'Complete Exercise'}</span>
                       </button>
                     )}
 
@@ -342,7 +376,7 @@ export function MemberWorkoutTab({
                             ? 'Start Exercise'
                             : restLeftSec > 0
                               ? `Rest (${restLeftSec}s)`
-                              : connection !== 'live'
+                              : plan.mode === 'gym' && connection !== 'live'
                                 ? 'Paused (Offline)'
                                 : resolved.status === 'occupied'
                                   ? 'Machine Occupied'
@@ -353,12 +387,18 @@ export function MemberWorkoutTab({
                   </div>
                 )}
 
+                {isCurrent && onLogSet && <ExerciseSetTracker key={exercise.id} exercise={exercise} nowMs={nowMs} onLogSet={onLogSet} onLogInterval={onLogInterval} />}
+                {exercise.substitutedFrom && <p className="gf-machine-meta">Accepted alternative to {exercise.substitutedFrom}</p>}
+                {onSubstitute && homeAlternatives.filter((alternative) => alternative.exerciseId === exercise.id).map((alternative) => (
+                  <section key={alternative.alternativeId} className="gf-exercise-details"><strong>{alternative.name}</strong>{alternativeAdvice?.ids.includes(`${exercise.id}:${alternative.alternativeId}`) && <p className="gf-machine-meta">AI-prioritized option · confirm suitability</p>}<p className="gf-m-subtitle">{alternative.reason}</p><button type="button" className="gf-btn gf-btn--secondary gf-btn--sm"
+                    onClick={() => onSubstitute(exercise.id, alternative.alternativeId, plan.revision)}>Accept Alternative</button></section>
+                ))}
                 {isExpanded && (
                   <div className="gf-exercise-details">
                     <p>{resolved.reason}</p>
                     <p className="gf-machine-meta gf-num">
-                      Equipment IDs:{' '}
-                      {exercise.eligibleEquipmentIds.length > 0
+                      {plan.mode === 'home' ? 'Home requirements' : 'Equipment IDs'}:{' '}
+                      {plan.mode === 'home' ? `${exercise.homeRequirements?.join(', ') || 'None'} · ${exercise.minimumSpace ?? 'standing'} space` : exercise.eligibleEquipmentIds.length > 0
                         ? exercise.eligibleEquipmentIds.join(', ')
                         : 'None'}{' '}
                       · Rest after: {exercise.restSec}s
@@ -388,7 +428,7 @@ export function MemberWorkoutTab({
                     <button
                       type="button"
                       className="gf-btn gf-btn--primary gf-btn--sm gf-reroute-apply"
-                      disabled={connection !== 'live'}
+                      disabled={(plan.mode === 'gym' && connection !== 'live') || (recommendation.blocked && !inProgress)}
                       onClick={() => onApplyReroute(recommendation.id)}
                     >
                       Apply Change

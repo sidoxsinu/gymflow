@@ -1,0 +1,27 @@
+.gf-gym-panel { margin: 20px 0; padding: 24px; background: var(--gf-surface, #fff); border: 1px solid var(--gf-border, #e5e7e2); border-radius: 20px; }
+.gf-gym-title,.gf-member-row { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.gf-gym-panel h2,.gf-join h1 { margin:6px 0 10px; color:#242824; }
+.gf-gym-panel p,.gf-join p { color:#62685f; line-height:1.5; }
+.gf-eyebrow { font-size:11px; letter-spacing:.13em; font-weight:700; color:#68735e; }
+.gf-gym-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:16px; align-items:end; margin-top:20px; }
+.gf-gym-form label { display:flex; flex-direction:column; gap:8px; font-size:13px; font-weight:600; color:#343b32; }
+.gf-gym-form input:not([type=checkbox]),.gf-gym-form select { box-sizing:border-box; width:100%; min-height:46px; padding:11px 12px; background:#fafbf8; border:1px solid #dce1d7; border-radius:10px; color:#242824; font:inherit; }
+.gf-gym-form input:focus-visible,.gf-gym-form select:focus-visible { outline:2px solid #7c9663; outline-offset:2px; }
+.gf-gym-form fieldset,.gf-form-note,.gf-fitness-form>button,.gf-fitness-form>[role=status] { grid-column:1/-1; }
+.gf-gym-form fieldset { border:0; padding:0; margin:0; }
+.gf-gym-form legend { font-size:13px; font-weight:600; margin-bottom:10px; }
+.gf-gym-form small { font-weight:400; display:block; color:#737a70; margin-top:5px; }
+.gf-equipment-choices { display:flex; flex-wrap:wrap; gap:8px; }
+.gf-equipment-choices label { flex-direction:row; align-items:center; min-height:44px; padding:4px 12px; background:#f4f7ee; border-radius:10px; }
+.gf-equipment-choices input { accent-color:#597641; width:18px; height:18px; }
+.gf-form-note { font-size:12px; margin:0; }
+.gf-gym-members { margin-top:20px; border-top:1px solid #e6e9e1; padding-top:18px; }
+.gf-gym-members summary { cursor:pointer; min-height:44px; font-weight:600; }
+.gf-gym-members summary span { margin-left:12px; color:#68735e; font-weight:400; }
+.gf-member-row { border-top:1px solid #eef0eb; padding:12px 0; }
+.gf-member-row p { margin:4px 0; font-size:12px; }
+.gf-join { max-width:520px; margin:0 auto; min-height:100dvh; padding:36px 24px; background:#fbfcf9; box-sizing:border-box; }
+.gf-join-brand { font-weight:800; font-size:24px; margin-bottom:36px; letter-spacing:-1px; }
+.gf-join .gf-btn { min-height:48px; }
+.gf-fitness-form { grid-template-columns:1fr; }
+@media(max-width:600px) { .gf-gym-panel{padding:18px} .gf-gym-title,.gf-member-row{align-items:flex-start;flex-direction:column} .gf-gym-form{grid-template-columns:1fr} }

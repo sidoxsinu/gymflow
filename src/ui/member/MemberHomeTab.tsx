@@ -14,10 +14,15 @@ import {
   PlayIcon,
 } from '../icons.js';
 import { ConnectionPill, SemicircleGauge, StatusPill } from '../components.js';
+import { elapsedWorkoutSeconds } from './workoutTiming.js';
+import { WorkoutHistory } from './WorkoutHistory.js';
+import { manualSourceLabel } from './equipmentSource.js';
 
 export function MemberHomeTab({
   machines,
+  history = [],
   plan,
+  preferredMode,
   recommendation,
   connection,
   mode,
@@ -27,7 +32,9 @@ export function MemberHomeTab({
   onOpenPlan,
 }: {
   machines: PublicMachine[];
+  history?: WorkoutPlan[];
   plan: WorkoutPlan | null;
+  preferredMode?: 'gym' | 'home';
   recommendation: RerouteProposal | null;
   connection: ConnectionState;
   mode: Mode;
@@ -36,6 +43,7 @@ export function MemberHomeTab({
   onOpenWorkout: () => void;
   onOpenPlan: () => void;
 }) {
+  const isHome = plan?.mode === 'home' || (!plan && preferredMode === 'home');
   const [subTab, setSubTab] = useState<'today' | 'progress'>('today');
   const weekDays = buildWeekStrip(nowMs);
 
@@ -85,7 +93,7 @@ export function MemberHomeTab({
       onOpenPlan();
       return;
     }
-    if (nextReadyExercise && connection === 'live') {
+    if (nextReadyExercise && (plan?.mode === 'home' || connection === 'live')) {
       onStart(nextReadyExercise.id);
       onOpenWorkout();
       return;
@@ -99,7 +107,7 @@ export function MemberHomeTab({
       ? 'Plan New Workout'
       : inProgress
         ? `Resume ${inProgress.name}`
-        : nextReadyExercise && connection === 'live'
+        : nextReadyExercise && (plan?.mode === 'home' || connection === 'live')
           ? `Start ${nextReadyExercise.name}`
           : 'Open Workout Queue';
 
@@ -192,6 +200,9 @@ export function MemberHomeTab({
             </button>
           </section>
 
+          {isHome ? (
+            <section className="gf-m-card"><h2>Home workout</h2><p className="gf-m-subtitle">Your declared equipment and space guide this local workout. No camera or gym connection is required.</p><button type="button" className="gf-btn gf-btn--secondary" onClick={onOpenPlan}>{plan ? 'Edit Home Setup' : 'Set Up Home Workout'}</button></section>
+          ) : (
           <section className="gf-m-section" aria-labelledby="gf-live-equip-title">
             <div className="gf-m-section-head">
               <h2 id="gf-live-equip-title">Live Equipment</h2>
@@ -215,6 +226,9 @@ export function MemberHomeTab({
                         {machine.location && (
                           <div className="gf-machine-meta">{machine.location}</div>
                         )}
+                        {manualSourceLabel(machine.source) && (
+                          <div className="gf-machine-meta">{manualSourceLabel(machine.source)}</div>
+                        )}
                       </div>
                     </div>
                     <StatusPill status={machine.status} />
@@ -223,6 +237,7 @@ export function MemberHomeTab({
               </ul>
             )}
           </section>
+          )}
         </div>
       ) : (
         <div role="tabpanel" aria-labelledby="gf-tab-progress" className="gf-m-stack">
@@ -258,9 +273,7 @@ export function MemberHomeTab({
                   </div>
                   <div className="gf-m-metric-box">
                     <strong className="gf-num">
-                      {plan.startedAtMs !== undefined
-                        ? formatDurationSeconds(Math.max(0, (nowMs - plan.startedAtMs) / 1000))
-                        : '0 min'}
+                      {formatDurationSeconds(elapsedWorkoutSeconds(plan, nowMs))}
                     </strong>
                     <span>Elapsed</span>
                   </div>
@@ -289,7 +302,7 @@ export function MemberHomeTab({
                           <div className="gf-m-completed-info">
                             <strong>{ex.name}</strong>
                             <span>
-                              {ex.sets} sets × {ex.reps ?? 10} reps
+                              {ex.loggedSets?.length ?? 0} logged sets · {(ex.loggedSets ?? []).reduce((sum, set) => sum + (set.reps ?? 0), 0)} recorded reps
                               {actualSec !== null ? ` · ${actualSec}s active` : ''}
                             </span>
                           </div>
@@ -306,6 +319,7 @@ export function MemberHomeTab({
               </>
             )}
           </section>
+          <WorkoutHistory history={history} />
         </div>
       )}
     </div>

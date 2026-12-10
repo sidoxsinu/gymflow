@@ -15,3 +15,4 @@ captures/
 playwright-report/
 test-results/
 .browser-profile/
+server/local-data/

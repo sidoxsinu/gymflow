@@ -5,6 +5,7 @@ export interface CameraRuntime {
   id: string; name: string; mode: SourceMode; deviceId?: string; video: HTMLVideoElement;
   health: CameraHealth; error: string | null; obstructed: boolean; stopped: boolean;
   frameAt: number | null; processedTime: number; boxes: PersonBox[]; inferenceFps: number | null;
+  sampleFrame(now: number): boolean;
   stop(): void;
 }
 export function cameraError(error: unknown): string {
@@ -26,10 +27,42 @@ export async function openCamera(id: string, name: string, input: { deviceId: st
   video.muted = true; video.playsInline = true; video.autoplay = true;
   video.style.cssText = 'display:block;width:100%;height:auto;background:#181818';
   let stream: MediaStream | null = null; let url: string | null = null; let frameHandle: number | null = null;
+  let lastTotalFrames: number | null = null;
+  let frameCountHighWater: number | null = null;
+  function frameCount(): { total: number; usable: number } | null {
+    try {
+      const quality = video.getVideoPlaybackQuality?.();
+      if (!quality) return null;
+      // Total includes predecode drops; those cannot establish usable image progress.
+      const count = quality.totalVideoFrames - quality.droppedVideoFrames;
+      return Number.isFinite(count) && count >= 0 && Number.isFinite(quality.totalVideoFrames)
+        ? { total: quality.totalVideoFrames, usable: count } : null;
+    } catch { return null; }
+  }
+  function usable() {
+    return !runtime.stopped && !runtime.obstructed && !video.paused && !video.ended && !video.seeking
+      && !video.error && video.readyState >= 2
+      && (!stream || stream.getVideoTracks().some((track) => track.readyState === 'live' && track.enabled && !track.muted));
+  }
   const runtime: CameraRuntime = { id, name, mode: 'file' in input ? 'recorded' : 'live',
     ...('deviceId' in input ? { deviceId: input.deviceId } : {}), video,
     health: 'starting', error: null, obstructed: false, stopped: false,
     frameAt: null, processedTime: -1, boxes: [], inferenceFps: null,
+    sampleFrame(now) {
+      const count = frameCount();
+      const available = usable();
+      const reset = count !== null && lastTotalFrames !== null && count.total < lastTotalFrames;
+      if (!available || reset) runtime.frameAt = null;
+      else if (count !== null && frameCountHighWater !== null && count.usable > frameCountHighWater) runtime.frameAt = now;
+      if (count) {
+        // Delayed drop accounting can lower the net count without a reload. Neither
+        // invalidate a genuinely fresh frame nor count recovery below its high-water mark.
+        frameCountHighWater = !available || reset || frameCountHighWater === null
+          ? count.usable : Math.max(frameCountHighWater, count.usable);
+        lastTotalFrames = count.total;
+      }
+      return available;
+    },
     stop() {
       runtime.stopped = true; runtime.health = 'offline'; runtime.frameAt = null; runtime.boxes = [];
       if (frameHandle !== null) video.cancelVideoFrameCallback?.(frameHandle);
@@ -42,12 +75,15 @@ export async function openCamera(id: string, name: string, input: { deviceId: st
   function invalid(reason: string) {
     if (runtime.stopped) return;
     runtime.health = 'degraded'; runtime.error = reason; runtime.boxes = []; runtime.frameAt = null;
+    const count = frameCount();
+    lastTotalFrames = count?.total ?? null; frameCountHighWater = count?.usable ?? null;
     onInvalidated();
   }
   try {
     if ('deviceId' in input) {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: input.deviceId }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } }, audio: false });
+      stream = await navigator.mediaDevices.getUserMedia({ video: { ...(input.deviceId ? { deviceId: { exact: input.deviceId } } : {}), width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } }, audio: false });
       video.srcObject = stream;
+      runtime.deviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId || input.deviceId;
       stream.getVideoTracks().forEach((track) => {
         track.addEventListener('ended', () => invalid('Camera disconnected; remove and reconnect it'));
         track.addEventListener('mute', () => invalid('Camera frame stream interrupted'));
@@ -60,11 +96,13 @@ export async function openCamera(id: string, name: string, input: { deviceId: st
     }
     video.addEventListener('error', () => invalid('Video could not be decoded; select another source'));
     await video.play();
+    const count = frameCount();
+    lastTotalFrames = count?.total ?? null; frameCountHighWater = count?.usable ?? null;
     runtime.health = 'online';
     if (video.requestVideoFrameCallback) {
       const frame: VideoFrameRequestCallback = (now) => {
         if (runtime.stopped) return;
-        runtime.frameAt = now;
+        if (usable()) runtime.frameAt = now;
         frameHandle = video.requestVideoFrameCallback(frame);
       };
       frameHandle = video.requestVideoFrameCallback(frame);

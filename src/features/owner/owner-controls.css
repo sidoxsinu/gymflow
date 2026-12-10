@@ -1,4 +1,11 @@
 .gf-owner-setup { color: var(--text, #232323); font-size: 14px; }
+.gf-member-pairing { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 18px 20px; margin-bottom: 12px; background: var(--surface-subtle, #f7f7f5); border: 1px solid var(--border, #e7e7e7); border-radius: var(--radius, 16px); scroll-margin-top: 24px; }
+.gf-member-pairing img { flex: 0 0 176px; background: #fff; border-radius: 12px; border: 1px solid var(--border, #e7e7e7); }
+.gf-member-pairing a { overflow-wrap: anywhere; color: var(--text); font-weight: 500; }
+.gf-member-pairing h2 { margin-top: 0; margin-bottom: 6px; font-size: 17px; }
+.gf-owner-setup details { margin-block: 16px; }
+.gf-owner-setup summary { cursor: pointer; min-height: 44px; padding-block: 12px; }
+@media (max-width: 600px) { .gf-member-pairing { flex-direction: column; align-items: start; } }
 .gf-setup-heading { display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
 .gf-owner-setup fieldset { min-width: 0; border: 1px solid var(--border, #e7e7e7); border-radius: 12px; padding: 16px; margin-block: 20px; }
 .gf-owner-setup legend { font-weight: 600; padding-inline: 6px; }
@@ -18,4 +25,10 @@
 .gf-video-wrap { border-radius: 12px; overflow: hidden; min-height: 100px; background: #181818; }
 .gf-source-label { position: absolute; top: 10px; right: 10px; padding: 4px 8px; background: #fff; color: #232323; border-radius: 6px; font-size: 12px; font-weight: 600; }
 .gf-camera-surface { width: 100%; }
+.gf-equipment-assist { padding-bottom: 16px; }
+.gf-equipment-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.gf-equipment-suggestion { padding-block: 16px; border-top: 1px solid var(--border, #e7e7e7); }
+.gf-equipment-scan { display: grid; gap: 12px; margin-top: 12px; }
+.gf-equipment-scan img { max-width: 100%; width: 480px; height: auto; border-radius: 12px; }
+.gf-equipment-assist .gf-equipment-consent { display: flex; gap: 10px; align-items: center; max-width: 600px; }
 @media (max-width: 430px) { .gf-form-row > label { width: 100%; } .gf-owner-setup fieldset { padding: 12px; } }

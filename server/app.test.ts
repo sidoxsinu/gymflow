@@ -9,8 +9,8 @@ import type { Snapshot } from '../shared/api.js';
 const token = 'synthetic-test-token-never-a-real-secret';
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const stop of cleanup.splice(0)) await stop(); });
-async function start() {
-  const runtime = createApp({ token, heartbeatMs: 40, tickMs: 20 });
+async function start(demoMeasurements = false) {
+  const runtime = createApp({ token, heartbeatMs: 40, tickMs: 20, demoMeasurements });
   const server: Server = runtime.app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();
@@ -51,6 +51,24 @@ async function eventReader(base: string) {
   };
 }
 describe('actual HTTP and SSE plumbing', () => {
+  it('automatically authorizes a same-origin loopback owner while rejecting cross-site and LAN-host attempts', async () => {
+    const { base } = await start();
+    const session = (headers: Record<string, string>) => fetch(`${base}/api/local/session`, { method: 'POST', headers });
+    expect((await fetch(`${base}/api/local/session`)).status).toBe(404);
+    expect((await session({})).status).toBe(403);
+    expect((await session({ Origin: base })).status).toBe(403);
+    expect((await session({ Origin: 'http://evil.example', 'X-GymFlow-Local': '1' })).status).toBe(403);
+    expect((await session({ Host: '192.168.1.5:8791', Origin: 'http://192.168.1.5:8791', 'X-GymFlow-Local': '1' })).status).toBe(403);
+    expect((await session({ Origin: base, 'X-GymFlow-Local': '1', 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403);
+    const response = await session({ Origin: base, 'X-GymFlow-Local': '1' });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.has('access-control-allow-origin')).toBe(false);
+    expect(await response.json()).toMatchObject({ token, memberUrls: expect.any(Array) });
+    expect((await fetch(`${base}/api/local/member-qr.svg?url=https://evil.example`)).status).toBe(400);
+    expect((await post(base, payload(), '')).status).toBe(401);
+    expect(JSON.stringify(await (await fetch(`${base}/api/snapshot`)).json())).not.toContain(token);
+  });
   it('rejects unauthorized, malformed, oversized and private writes', async () => {
     const { base } = await start();
     expect((await post(base, payload(), '')).status).toBe(401);
@@ -89,5 +107,24 @@ describe('actual HTTP and SSE plumbing', () => {
     const { base } = await start();
     expect((await fetch(`${base}/api/owner/write`)).status).toBe(404);
     expect((await fetch(`${base}/__preview`)).status).toBe(404);
+    expect((await fetch(`${base}/api/demo/latency`)).status).toBe(404);
+  });
+  it('measures only matching emitted revisions, deduplicates receipts and rejects private payloads', async () => {
+    const { base, relay } = await start(true);
+    const ack = (body: unknown) => fetch(`${base}/api/demo/latency/receipt`, { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    await post(base);
+    const snapshot = relay.snapshot();
+    const receipt = { sessionId: snapshot.sessionId, revision: snapshot.revision, client: 'iphone' };
+    expect((await ack({ ...receipt, rawVideo: 'forbidden' })).status).toBe(400);
+    expect((await ack({ ...receipt, revision: snapshot.revision + 1 })).status).toBe(409);
+    expect((await ack({ ...receipt, sessionId: '00000000-0000-4000-8000-000000000000' })).status).toBe(409);
+    expect((await ack(receipt)).status).toBe(204);
+    expect((await ack(receipt)).status).toBe(204);
+    const report = await (await fetch(`${base}/api/demo/latency`)).json() as { samples: { client: string; renderRoundTripMs: number }[] };
+    expect(report.samples).toHaveLength(1);
+    expect(report.samples[0]?.client).toBe('iphone');
+    expect(report.samples[0]?.renderRoundTripMs).toBeGreaterThanOrEqual(0);
+    expect(relay.snapshot().revision).toBe(snapshot.revision);
   });
 });

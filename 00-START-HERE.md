@@ -1,9 +1,11 @@
 # GymFlow — Agent execution guide (v3)
 
-**Tonight's objective:** One working Mac analyzer + owner console, one actual iPhone member experience with live rerouting, and a defensible demo. Build the core with Codex, use Antigravity for visual implementation and independent browser QA, and optionally use Manus for a small external audit. The approved UI images are in `design/`. The repository is not yet created and these are specifications, not application code.
+**Objective:** A polished working Mac owner console, actual iPhone member experience with live rerouting, functional Home workouts, and a defensible hackathon demo. The existing public repository is https://github.com/sidoxsinu/gymflow. Foundation, Core, Routing and Antigravity UI PRs are merged; continue integration rather than restarting. Approved references are in `design/`; current evidence is in `handoff/GF-05.md`.
+
+**Current operating direction:** use `npm run demo`. Local owner authorization/recovery and saved setup should be automatic; pair the iPhone using the on-screen QR. Prefer reliable libraries, APIs and services that improve useful functionality without unexpected paid usage. Offline resilience is a benefit, not a restriction on integrations. Codex owns remaining fixes/release and is authorized to merge passing PRs autonomously. Actual browser/phone verification is required.
 
 ## Run in this order
-1. Unzip; make this folder the root of a new private GitHub repo named `gymflow` (or choose an existing empty repo). Follow `16-GIT-WORKFLOW.md`. Confirm the event rules allow supporting tools; if not, use Codex for all implementation and skip external agents.
+1. Existing project: inspect the current checkout/history and use the existing public repository; do not bootstrap another repo. Follow `16-GIT-WORKFLOW.md`. The sequence below describes the original phases; preserve completed work and actual tool attribution.
 2. Open the root folder in Codex (local IDE/CLI, signed in). Paste `prompts/01-CODEX-FOUNDATION.md`. Merge the foundation after reviewing its tests and actual phone connectivity. This creates the contracts and dev scripts before parallel work.
 3. In separate Git worktrees, launch **Codex Core** (`prompts/02-CODEX-CORE.md`) and **Antigravity UI** (`prompts/03-ANTIGRAVITY-UI.md`). They edit different directories. If Codex capacity allows, launch the optional isolated **Codex Routing** task (`prompts/04-CODEX-ROUTING.md`); otherwise Core owns it sequentially. Only one owner at a time for any file path.
 4. Optionally give Manus only the sanitized review pack described in `prompts/05-MANUS-AUDIT.md`. Do not grant write access or spend credits on coding. Skip if time or credits are low.
