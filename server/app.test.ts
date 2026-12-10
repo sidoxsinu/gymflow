@@ -9,8 +9,8 @@ import type { Snapshot } from '../shared/api.js';
 const token = 'synthetic-test-token-never-a-real-secret';
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const stop of cleanup.splice(0)) await stop(); });
-async function start() {
-  const runtime = createApp({ token, heartbeatMs: 40, tickMs: 20 });
+async function start(demoMeasurements = false) {
+  const runtime = createApp({ token, heartbeatMs: 40, tickMs: 20, demoMeasurements });
   const server: Server = runtime.app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();
@@ -89,5 +89,24 @@ describe('actual HTTP and SSE plumbing', () => {
     const { base } = await start();
     expect((await fetch(`${base}/api/owner/write`)).status).toBe(404);
     expect((await fetch(`${base}/__preview`)).status).toBe(404);
+    expect((await fetch(`${base}/api/demo/latency`)).status).toBe(404);
+  });
+  it('measures only matching emitted revisions, deduplicates receipts and rejects private payloads', async () => {
+    const { base, relay } = await start(true);
+    const ack = (body: unknown) => fetch(`${base}/api/demo/latency/receipt`, { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    await post(base);
+    const snapshot = relay.snapshot();
+    const receipt = { sessionId: snapshot.sessionId, revision: snapshot.revision, client: 'iphone' };
+    expect((await ack({ ...receipt, rawVideo: 'forbidden' })).status).toBe(400);
+    expect((await ack({ ...receipt, revision: snapshot.revision + 1 })).status).toBe(409);
+    expect((await ack({ ...receipt, sessionId: '00000000-0000-4000-8000-000000000000' })).status).toBe(409);
+    expect((await ack(receipt)).status).toBe(204);
+    expect((await ack(receipt)).status).toBe(204);
+    const report = await (await fetch(`${base}/api/demo/latency`)).json() as { samples: { client: string; renderRoundTripMs: number }[] };
+    expect(report.samples).toHaveLength(1);
+    expect(report.samples[0]?.client).toBe('iphone');
+    expect(report.samples[0]?.renderRoundTripMs).toBeGreaterThanOrEqual(0);
+    expect(relay.snapshot().revision).toBe(snapshot.revision);
   });
 });

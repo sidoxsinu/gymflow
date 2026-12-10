@@ -4,6 +4,7 @@ import type { Equipment, Zone } from '../../../shared/domain.js';
 import { rectSchema } from '../../../shared/domain.js';
 import type { Mode } from '../../../shared/api.js';
 import type { OwnerSession } from './session.js';
+import { LocalRecorder } from './LocalRecorder.js';
 
 function fields(event: FormEvent<HTMLFormElement>) { event.preventDefault(); return new FormData(event.currentTarget); }
 export function OwnerSetup({ session }: { session: OwnerSession }) {
@@ -55,6 +56,7 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
             {runtime && <><label><input type="checkbox" checked={runtime.obstructed} onChange={(event) => session.setObstructed(camera.id, event.target.checked)} />View obstructed / unreliable</label>
               {runtime.mode === 'recorded' && <button type="button" onClick={() => { if (runtime.video.paused) void runtime.video.play().catch(() => { session.error = 'Playback failed; choose another recording'; session.notify(); }); else runtime.video.pause(); }}>{runtime.video.paused ? 'Play recording' : 'Pause recording'}</button>}
               <button type="button" onClick={() => session.stopCamera(camera.id)}>Stop source</button></>}
+            {runtime?.mode === 'live' && <LocalRecorder video={runtime.video} onRecorded={setFile} />}
             <button type="button" onClick={() => { setSelection(camera.id); session.selectedEquipmentId ??= session.config.equipment[0]?.id ?? null; }}>Map zones</button>
             <button type="button" onClick={() => { if (window.confirm(`Remove ${camera.name} and its zone mappings?`)) session.removeCameraSlot(camera.id); }}>Remove slot</button>
           </div>;

@@ -6,10 +6,12 @@ import { analyzerSnapshotSchema, SSE_HEARTBEAT_MS } from '../shared/api.js';
 import { createRelay, ProducerConflict } from './relay.js';
 import type { Relay } from './relay.js';
 import { getModelAsset, validModelFile } from './model.js';
+import { demoLatency } from './demo-latency.js';
 
 export interface AppOptions {
   token: string; relay?: Relay; staticDirectory?: string;
   heartbeatMs?: number; tickMs?: number; maxClients?: number;
+  demoMeasurements?: boolean;
 }
 
 export function createApp(options: AppOptions) {
@@ -26,6 +28,8 @@ export function createApp(options: AppOptions) {
     next();
   });
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  const measurement = options.demoMeasurements ? demoLatency(relay) : null;
+  if (measurement) app.use('/api/demo/latency', measurement.router);
   app.get('/api/health', (_req, res) => { res.json(relay.heartbeat()); });
   app.get('/api/snapshot', (_req, res) => { res.json(relay.snapshot()); });
   app.get('/api/model/:file', async (req, res) => {
@@ -96,6 +100,7 @@ export function createApp(options: AppOptions) {
   }, options.heartbeatMs ?? SSE_HEARTBEAT_MS);
   tick.unref(); heartbeat.unref();
   function close() {
+    measurement?.close();
     clearInterval(tick); clearInterval(heartbeat);
     for (const client of clients) client.end();
     clients.clear();

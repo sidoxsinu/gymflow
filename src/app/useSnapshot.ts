@@ -4,10 +4,12 @@ import type { Snapshot } from '../../shared/api.js';
 import type { ConnectionState } from '../../shared/views.js';
 import { acceptSnapshot, deriveConnection } from './connection.js';
 import type { SnapshotReceipt } from './connection.js';
+import { useDemoMeasurement } from './useDemoMeasurement.js';
 
 export interface SnapshotConnection { snapshot: Snapshot | null; connection: ConnectionState; error: string | null }
 export function useSnapshot(): SnapshotConnection {
   const [view, setView] = useState<SnapshotConnection>({ snapshot: null, connection: 'offline', error: null });
+  useDemoMeasurement(view.snapshot);
   useEffect(() => {
     let receipt: SnapshotReceipt | null = null;
     let lastTransportAt: number | null = null;

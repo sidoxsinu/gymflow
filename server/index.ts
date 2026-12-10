@@ -7,6 +7,7 @@ const port = Number(process.env.PORT ?? 8787);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer from 1 to 65535');
 const staticDirectory = resolve('dist/client');
 const runtime = createApp({ token: process.env.ANALYZER_TOKEN ?? '',
+  demoMeasurements: process.env.DEMO_MEASUREMENTS === '1',
   ...(existsSync(resolve(staticDirectory, 'index.html')) ? { staticDirectory } : {}) });
 const server = runtime.app.listen(port, '0.0.0.0', () => {
   console.log(`GymFlow relay: http://localhost:${port}/owner`);

@@ -5,13 +5,18 @@
 Node 24+ and npm required. One React/Vite app and Express relay, no cloud service.
 
 ```bash
-npm ci
-npm run env:init
-npm run build
-npm start
+npm run demo
 ```
 
-Open [Mac owner](http://localhost:8787/owner). For iPhone Safari use the active private LAN URL printed by the server: `http://MAC_LAN_IP:8787/workout`. Never use localhost on the phone. Do not public-tunnel the relay.
+This installs missing dependencies, creates a private `.env` if absent, builds the app, caches the public person-detection model, and starts the relay. Internet is needed for the first dependency/model download. Subsequent starts use local assets. Existing `.env` settings are preserved. Ctrl-C stops the server.
+
+Open the printed **localhost owner URL** on the Mac and connect the analyzer key from its private `.env`. Start the Mac camera, select a saved slot to restore mappings, and map equipment zones. For iPhone Safari use the printed private LAN URL: `http://MAC_LAN_IP:PORT/workout`. Both devices must use the same Wi-Fi. Never use localhost on the phone. Keep one owner tab visible and the Mac awake; do not public-tunnel the relay.
+
+Choose a routine on the phone. Recommendations update automatically; **Apply Change** confirms a reordered plan. **Start Exercise** and **Complete Exercise** change actual local workout progress. Unknown equipment cannot start a gym exercise. Entry confirmation takes 3 seconds and clear-zone confirmation takes 10 seconds; these deliberate evidence holds are separate from the 2-second server-to-phone update target.
+
+Fallback: import a consented local clip and select **RECORDED** evidence mode. Live mode excludes prerecorded evidence. **MIXED DEMO** deliberately combines non-contemporaneous sources and is labeled throughout. The optional **I consent — record 20-second local fallback** control records video only in browser memory, with no audio/upload. Save it in Downloads or Movies, outside the repository, before closing the page. No footage is included in Git.
+
+For measured phone timing, open `/workout?measure=iphone` and keep Safari visible. `npm run demo` enables `/api/demo/latency`, a bounded in-memory report of server-emission → browser-render-acknowledgement → server-receipt times. This conservative upper bound avoids clock skew. Labels are self-reported diagnostics, not authentication or production analytics. Regular `npm start` disables diagnostics unless `DEMO_MEASUREMENTS=1`.
 
 Explicit synthetic plumbing check, in another terminal:
 
@@ -29,7 +34,7 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`. CI run
 
 ## Product specification
 
-Current engineering status: foundation [PR 1](https://github.com/sidoxsinu/gymflow/pull/1), constrained routing [PR 2](https://github.com/sidoxsinu/gymflow/pull/2), and camera/occupancy Core [PR 3](https://github.com/sidoxsinu/gymflow/pull/3) are merged with CI passing. Controller composition is in the integration branch. Approved UI implementation and physical camera/iPhone validation remain pending; this is not yet a polished or verified end-to-end demo. Home mode and P2 remain deferred.
+Foundation [PR 1](https://github.com/sidoxsinu/gymflow/pull/1), routing [PR 2](https://github.com/sidoxsinu/gymflow/pull/2), camera Core [PR 3](https://github.com/sidoxsinu/gymflow/pull/3), and Antigravity's approved UI [PR 5](https://github.com/sidoxsinu/gymflow/pull/5) are merged. Final controller integration and demo checks are tracked in [PR 4](https://github.com/sidoxsinu/gymflow/pull/4) and `handoff/GF-05.md`. P2 infrastructure remains deferred.
 
 **Version:** 3.0 | **Target:** Codex Community Hackathon, Kochi — Fitness Edition | **Date:** 10 December 2026
 
