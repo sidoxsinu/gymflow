@@ -5,7 +5,6 @@ GymFlow connects live camera-based equipment occupancy detection with adaptive m
 ## Live Deployment
 
 - **Deployed App (HTTPS):** [https://gymflow-fgox.onrender.com](https://gymflow-fgox.onrender.com)
-- **Interactive Judge Demo (No Setup):** [https://gymflow-fgox.onrender.com/demo](https://gymflow-fgox.onrender.com/demo)
 - **Gym Owner Console:** [https://gymflow-fgox.onrender.com/owner](https://gymflow-fgox.onrender.com/owner)
 - **Member App (Join via QR or Profile):** [https://gymflow-fgox.onrender.com/workout](https://gymflow-fgox.onrender.com/workout)
 - **Home Workout Mode:** [https://gymflow-fgox.onrender.com/home](https://gymflow-fgox.onrender.com/home)
@@ -38,9 +37,8 @@ GymFlow connects live camera-based equipment occupancy detection with adaptive m
 - **Home Workout Mode (`/home`):**
   - Zero-CCTV workout planning filtered by home equipment (bodyweight, mat, dumbbells, resistance bands) and floor space, with compatible substitutions and AI generation.
   - Responsive member workspace keeps the approved mobile layout on phones and expands into a centered desktop layout on larger screens.
-- **Exercise Library (`/exercises`) & Interactive Sandbox (`/demo`):**
+- **Exercise Library (`/exercises`):**
   - Searchable and muscle-filterable catalog backed by `wger.de` v2 API with curated fallback cues (`GET /api/exercises`).
-  - Isolated `/demo` workspace for exploring floor occupancy toggles and member rerouting without modifying live gym data.
 
 ## Architecture
 
@@ -94,6 +92,6 @@ The repository includes [`render.yaml`](render.yaml) for one-click Blueprint dep
 ## Current Limitations
 
 - Render Free tier sleeps after 15 minutes of inactivity (~30–50s cold wake on first visit).
-- New hosted owner workspaces start empty; use `/demo` only for an explicitly labeled simulated sample.
+- New hosted owner workspaces start empty; equipment and occupancy appear only after an owner configures a real camera or explicitly enters a staff update.
 - COCO-SSD person detection accuracy depends on camera angle, lighting, and non-overlapping zone rectangles; obstructed or unmonitored equipment remains `Unknown` rather than assuming availability.
 - Physical iPhone camera/Safari multi-device pairing on the Render HTTPS URL was verified via live API/SSE/QR checks; live multi-device iPhone camera + Safari walkthrough should be tested directly on physical hardware during the demo.

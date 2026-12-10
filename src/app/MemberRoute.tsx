@@ -74,9 +74,6 @@ export default function MemberRoute({
         <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => (onNavigate ? onNavigate('/') : (window.location.href = '/'))}>
           ← Back to GymFlow
         </button>
-        <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => (onNavigate ? onNavigate('/demo') : (window.location.href = '/demo'))}>
-          Try Interactive Demo
-        </button>
       </div>
       <div className="gf-join-brand">GymFlow<span style={{ color: '#72974d' }}>.</span></div>
       <span className="gf-eyebrow">{homeOnly ? 'YOUR SPACE. YOUR PACE.' : 'LESS WAITING. MORE MOVING.'}</span>
