@@ -47,6 +47,24 @@ export function formatClockTime(ms: number): string {
   }).format(new Date(ms));
 }
 
+export function peakOccupiedHour(events: EquipmentEvent[]): { label: string; transitions: number } | null {
+  const occupied = events.filter((event) => event.mode === 'live' && event.status === 'occupied');
+  if (occupied.length === 0) return null;
+  const byHour = new Map<string, number>();
+  for (const event of occupied) {
+    const start = new Date(event.atMs);
+    start.setMinutes(0, 0, 0);
+    const key = start.toISOString();
+    byHour.set(key, (byHour.get(key) ?? 0) + 1);
+  }
+  const [peakKey, transitions] = [...byHour.entries()].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0] ?? [];
+  if (!peakKey || !transitions) return null;
+  const start = new Date(peakKey);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const formatHour = (value: Date) => new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }).format(value);
+  return { label: `${formatHour(start)}–${formatHour(end)}`, transitions };
+}
+
 export function formatHeaderDate(ms: number): string {
   return new Intl.DateTimeFormat('en-US', {
     weekday: 'short',

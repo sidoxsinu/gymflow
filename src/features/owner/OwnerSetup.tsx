@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Equipment, Zone } from '../../../shared/domain.js';
 import { rectSchema } from '../../../shared/domain.js';
@@ -17,8 +17,48 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
   const [file, setFile] = useState<File | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [cameraPair, setCameraPair] = useState<{ pairUrl: string; qrSvgUrl: string } | null>(null);
+  const [showCctvInfo, setShowCctvInfo] = useState(false);
+  const [showAddEquipment, setShowAddEquipment] = useState(false);
+  const [equipmentChoice, setEquipmentChoice] = useState('new');
+  const [newEquipmentName, setNewEquipmentName] = useState('');
   const selected = session.selectedCameraId;
   function setSelection(id: string) { session.selectedCameraId = id || null; session.notify(); }
+  useEffect(() => {
+    const handleAddEquipment = (event: Event) => {
+      const cameraId = (event as CustomEvent<unknown>).detail;
+      if (typeof cameraId === 'string') session.selectedCameraId = cameraId;
+      setEquipmentChoice(session.config.equipment[0]?.id ?? 'new');
+      setNewEquipmentName('');
+      setShowAddEquipment(true);
+      session.setupOpen = true;
+      session.notify();
+    };
+    window.addEventListener('gymflow:add-equipment', handleAddEquipment);
+    return () => window.removeEventListener('gymflow:add-equipment', handleAddEquipment);
+  }, [session]);
+  function chooseEquipment() {
+    if (equipmentChoice === 'new') {
+      const trimmed = newEquipmentName.trim();
+      if (!trimmed) { setLocalError('Enter an equipment name first.'); return; }
+      const equipment: Equipment = { id: `M-${crypto.randomUUID()}`, name: trimmed, category: 'strength' };
+      session.updateConfig({ ...session.config, equipment: [...session.config.equipment, equipment] });
+      session.selectedEquipmentId = equipment.id;
+    } else {
+      session.selectedEquipmentId = equipmentChoice;
+    }
+    setLocalError(null);
+    setShowAddEquipment(false);
+    session.notify();
+  }
+  function requestCameraPair() {
+    setLocalError(null);
+    void fetch('/api/local/camera-pair', { method: 'POST', headers: ownerHeaders() })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Connect as gym owner first to pair another device.');
+        setCameraPair(await res.json() as { pairUrl: string; qrSvgUrl: string });
+      })
+      .catch((err: Error) => setLocalError(err.message));
+  }
   const cameraReady = session.config.cameras.length > 0;
   const equipmentReady = session.config.equipment.length > 0;
   const cameraSetupReady = cameraReady && equipmentReady;
@@ -29,7 +69,7 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
     <section className="gf-guided-setup" aria-labelledby="gf-guided-setup-title">
       <div className="gf-setup-heading"><div><h2 id="gf-guided-setup-title">Set up your gym</h2></div><span className="gf-setup-status" role="status">{session.cameras.size > 0 && session.publishing ? 'Monitoring' : session.publishing ? 'Ready' : 'Not started'}</span></div>
       <div className="gf-guided-steps">
-        <button type="button" className={`gf-guided-step ${cameraSetupReady ? 'is-done' : 'is-current'}`} onClick={() => { session.setupOpen = true; session.notify(); if (session.cameras.size === 0) void session.startLiveCamera(); }}><span className="gf-guided-number">{cameraSetupReady ? '✓' : '1'}</span><span><strong>Camera + equipment</strong><small>{cameraSetupReady ? `${session.config.cameras.length} view${session.config.cameras.length === 1 ? '' : 's'} · ${session.config.equipment.length} station${session.config.equipment.length === 1 ? '' : 's'}` : 'Connect and identify'}</small></span></button>
+        <button type="button" className={`gf-guided-step ${cameraSetupReady ? 'is-done' : 'is-current'}`} onClick={() => { session.setupOpen = true; session.notify(); if (session.cameras.size === 0) void session.startLiveCamera(); }}><span className="gf-guided-number">{cameraSetupReady ? '✓' : '1'}</span><span><strong>Add camera</strong><small>{cameraSetupReady ? `${session.config.cameras.length} view${session.config.cameras.length === 1 ? '' : 's'} · ${session.config.equipment.length} station${session.config.equipment.length === 1 ? '' : 's'}` : 'Device, CCTV, or another device'}</small></span></button>
         <button type="button" className={`gf-guided-step ${zonesReady ? 'is-done' : 'is-current'}`} onClick={() => { session.setupOpen = true; if (session.config.cameras[0]) session.selectedCameraId = session.config.cameras[0].id; session.notify(); openSection('cameras'); }}><span className="gf-guided-number">{zonesReady ? '✓' : '2'}</span><span><strong>Map zones</strong><small>{zonesReady ? `${session.config.zones.length} ready` : 'Draw over each station'}</small></span></button>
         <button type="button" className={`gf-guided-step ${inviteReady ? 'is-done' : 'is-current'}`} onClick={() => { openSection('members'); }}><span className="gf-guided-number">{inviteReady ? '✓' : '3'}</span><span><strong>Invite members</strong><small>{inviteReady ? 'QR ready' : 'Share your QR'}</small></span></button>
       </div>
@@ -39,8 +79,34 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
     {session.setupOpen && <>
       {(session.error || localError || session.storageWarning) && <p role="alert">{localError ?? session.error ?? session.storageWarning}</p>}
       <section className="gf-simple-camera-setup" aria-labelledby="gf-simple-camera-title">
-        <div className="gf-setup-heading"><div><h3 id="gf-simple-camera-title">Camera + equipment</h3></div><span className="gf-setup-status">{session.cameras.size > 0 ? 'Connected' : 'Connect'}</span></div>
-        {session.cameras.size === 0 && <button type="button" className="gf-btn gf-btn--primary" disabled={session.busy} onClick={() => { void session.startLiveCamera(); }}>{session.busy ? 'Connecting…' : 'Connect camera'}</button>}
+        <div className="gf-setup-heading"><div><h3 id="gf-simple-camera-title">Add a camera</h3><p className="gf-card-sub">Choose one simple way to bring in a view.</p></div><span className="gf-setup-status">{session.cameras.size > 0 ? 'Connected' : 'Not connected'}</span></div>
+        <div className="gf-camera-choice-grid" aria-label="Camera choices">
+          <article className="gf-camera-choice">
+            <div><strong>Device camera</strong><p>Use this computer’s built-in or USB camera.</p></div>
+            {session.cameras.size === 0
+              ? <button type="button" className="gf-btn gf-btn--primary" disabled={session.busy} onClick={() => { void session.startLiveCamera(); }}>{session.busy ? 'Connecting…' : 'Connect camera'}</button>
+              : <span className="gf-setup-status">Connected</span>}
+          </article>
+          <article className="gf-camera-choice">
+            <div><strong>CCTV camera</strong><p>Use a camera stream already installed at the gym.</p></div>
+            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setShowCctvInfo((value) => !value)}>{showCctvInfo ? 'Hide requirements' : 'Required info'}</button>
+            {showCctvInfo && <div className="gf-camera-choice__details" role="note"><strong>Before you add it</strong><ul><li>Camera name</li><li>Secure HTTPS or HLS stream link</li><li>RTSP / ONVIF needs a local bridge first</li></ul><p className="gf-hint">GymFlow never receives raw footage until a browser-ready stream is provided.</p></div>}
+          </article>
+          <article className="gf-camera-choice">
+            <div><strong>Another device</strong><p>Pair a phone, tablet, or laptop as a camera.</p></div>
+            <button type="button" className="gf-btn gf-btn--secondary" onClick={requestCameraPair}>Show pairing QR</button>
+          </article>
+        </div>
+        {cameraPair && <div className="gf-member-pairing gf-camera-pairing" style={{ marginTop: 12 }}>
+          <div><strong>Scan with the other device</strong><p className="gf-hint">Keep this page open while the paired device sends live station status.</p><p><a href={cameraPair.pairUrl} target="_blank" rel="noreferrer">Open pairing link</a></p></div>
+          <img width="144" height="144" src={cameraPair.qrSvgUrl} alt="Scan to pair another device" />
+        </div>}
+        {showAddEquipment && <section className="gf-add-equipment-panel" aria-labelledby="gf-add-equipment-title">
+          <div className="gf-setup-heading"><div><h4 id="gf-add-equipment-title">Mark equipment</h4><p className="gf-hint">Choose an existing item or write a new name, then drag over it on the live view.</p></div><button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={() => setShowAddEquipment(false)}>Close</button></div>
+          <label>Equipment<select value={equipmentChoice} onChange={(event) => setEquipmentChoice(event.target.value)}><option value="new">New equipment</option>{session.config.equipment.map((equipment) => <option key={equipment.id} value={equipment.id}>{equipment.name}</option>)}</select></label>
+          {equipmentChoice === 'new' && <label>Name<input value={newEquipmentName} onChange={(event) => setNewEquipmentName(event.target.value)} placeholder="e.g. Squat rack" maxLength={120} /></label>}
+          <button type="button" className="gf-btn gf-btn--primary" onClick={chooseEquipment}>{equipmentChoice === 'new' ? 'Add and mark position' : 'Use and mark position'}</button>
+        </section>}
         {session.config.cameras.length > 0 && <div className="gf-form-row gf-camera-equipment-picker">
           <label>Camera view<select value={selected ?? session.config.cameras[0]?.id ?? ''} onChange={(event) => setSelection(event.target.value)}>{session.config.cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name}</option>)}</select></label>
           <label>Station to map<select value={session.selectedEquipmentId ?? ''} onChange={(event) => { session.selectedEquipmentId = event.target.value || null; session.notify(); }}><option value="">Select a station</option>{session.config.equipment.map((equipment) => <option key={equipment.id} value={equipment.id}>{equipment.name}</option>)}</select></label>
@@ -79,24 +145,8 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
           <button type="button" disabled={session.busy || !file} onClick={() => { if (file) void session.addCamera(slot, name || 'Prerecorded view', { file }); }}>Start RECORDED fallback</button>
         </div>
         <p className="gf-hint">Recordings are not uploaded for occupancy analysis. Select RECORDED mode to use recorded evidence; LIVE excludes it. Live cameras restore when browser permission allows. Reselect recorded files after reload.</p>
-        <div className="gf-form-row" style={{ marginTop: 8 }}>
-          <button type="button" onClick={() => {
-            setLocalError(null);
-            void fetch('/api/local/camera-pair', { method: 'POST', headers: ownerHeaders() })
-              .then(async (res) => {
-                if (!res.ok) throw new Error('Authorize as gym owner first to generate a camera pairing QR.');
-                setCameraPair(await res.json() as { pairUrl: string; qrSvgUrl: string });
-              })
-              .catch((err: Error) => setLocalError(err.message));
-          }}>Pair smartphone / external camera</button>
-        </div>
-        {cameraPair && <div className="gf-member-pairing" style={{ marginTop: 8 }}>
-          <div><strong>Remote camera node</strong><p className="gf-hint">Scan on any Android, iOS, tablet, or laptop browser over HTTPS to stream live station status (raw video stays on that device).</p>
-            <p><a href={cameraPair.pairUrl} target="_blank" rel="noreferrer">{cameraPair.pairUrl}</a></p></div>
-          <img width="144" height="144" src={cameraPair.qrSvgUrl} alt="Scan to pair remote camera" />
-        </div>}
-        <details style={{ marginTop: 8 }}><summary>IP cameras &amp; RTSP / ONVIF streams</summary>
-          <p className="gf-hint">Browsers cannot decode raw <code>rtsp://</code> directly. For authorized IP cameras or CCTV NVRs, run a local WebRTC/HLS bridge (such as MediaMTX or <code>ffmpeg</code> converting RTSP to HLS) on your local network and load the HTTPS stream or recorded segment here.</p>
+        <details style={{ marginTop: 8 }}><summary>Source recovery</summary>
+          <p className="gf-hint">Reconnect a saved device or use the recorded fallback only when the live camera is unavailable. Recorded footage is always labeled RECORDED.</p>
         </details>
         {session.config.cameras.map((camera) => {
           const runtime = session.cameras.get(camera.id);
