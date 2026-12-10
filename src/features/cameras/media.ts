@@ -10,14 +10,14 @@ export interface CameraRuntime {
 }
 export function cameraError(error: unknown): string {
   const name = error instanceof Error ? error.name : '';
-  if (name === 'NotAllowedError') return 'Camera permission denied. Allow video for localhost in browser settings and retry.';
+  if (name === 'NotAllowedError') return 'Camera permission denied. Allow camera access in browser settings and retry.';
   if (name === 'NotFoundError') return 'No camera found. Connect a webcam or import a consented recording.';
   if (name === 'NotReadableError') return 'Camera is busy or disconnected. Close other camera apps and retry.';
   if (name === 'OverconstrainedError') return 'Selected camera is unavailable. Refresh devices and select another.';
   return error instanceof Error ? error.message : 'Camera could not start';
 }
 export async function enumerateCameras(): Promise<MediaDeviceInfo[]> {
-  if (!navigator.mediaDevices) throw new Error('Camera access requires Mac localhost or a secure origin');
+  if (!navigator.mediaDevices) throw new Error('Camera access requires HTTPS or localhost.');
   const temporary = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
   try { return (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'videoinput'); }
   finally { temporary.getTracks().forEach((track) => track.stop()); }

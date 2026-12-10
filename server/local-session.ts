@@ -73,6 +73,10 @@ export function deriveGymOwnerToken(gymId: string, secret: string): string {
   return createHmac('sha256', secret || 'gymflow-local-owner-seed').update(`gym-owner:${gymId}`).digest('base64url');
 }
 
+export function deriveCameraPairToken(gymId: string, secret: string): string {
+  return createHmac('sha256', secret || 'gymflow-local-owner-seed').update(`gym-camera:${gymId}`).digest('base64url');
+}
+
 export function isOwnerAuthorized(
   request: LocalRequestLike,
   options: { analyzerToken?: string; ownerPasscode?: string; gymId?: string; requireOrigin?: boolean; env?: NodeJS.ProcessEnv } = {},

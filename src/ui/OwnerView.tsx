@@ -124,7 +124,7 @@ export function OwnerView(props: OwnerViewProps) {
 
           <div className="gf-owner-actions">
             <button type="button" className="gf-btn gf-btn--secondary" onClick={() => jumpToSetupCard('gf-gym-management')}>Manage gym</button>
-            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => jumpToSetupCard('gf-member-connect')}>Connect iPhone</button>
+            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => jumpToSetupCard('gf-member-connect')}>Connect phone</button>
             <button
               type="button"
               className="gf-btn gf-btn--primary"

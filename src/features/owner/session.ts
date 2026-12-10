@@ -34,7 +34,7 @@ export class OwnerSession {
   publishing = false;
   publisherState = 'Not connected';
   memberUrls: string[] = [];
-  localAuthorizationState = 'Connecting to this Mac…';
+  localAuthorizationState = 'Connecting…';
   authRequired = false;
   authorized = false;
   passcodeError: string | null = null;
@@ -228,7 +228,7 @@ export class OwnerSession {
       this.authRequired = Boolean((body as { authRequired?: boolean }).authRequired);
       this.authorized = true;
       this.passcodeError = null;
-      this.localAuthorizationState = isLocalOwner() ? 'Authorized on this Mac' : 'Owner admin unlocked';
+      this.localAuthorizationState = isLocalOwner() ? 'Authorized on this device' : 'Owner admin unlocked';
       this.connect(body.token);
       void this.hydrateRemoteConfig();
       void this.restoreSavedCameras();
@@ -329,7 +329,7 @@ export class OwnerSession {
       } catch {
         if (this.active && generation === this.generation) {
           this.modelState = 'Model unavailable';
-          this.error = 'Could not load person detector. Connect the Mac to internet for the first model download, then retry. Camera states remain UNKNOWN.';
+          this.error = 'Could not load person detector. Connect to internet for the first model download, then retry. Camera states remain UNKNOWN.';
         }
       } finally { this.loading = null; this.notify(); }
     })();
@@ -337,7 +337,7 @@ export class OwnerSession {
   }
   async addCamera(slotId: string, name: string, input: { deviceId: string } | { file: File }) {
     if (!isLocalOwner()) {
-      this.error = 'Open the owner console on Mac localhost to capture private camera footage.'; this.notify(); return;
+      this.error = 'Open the owner console on localhost or HTTPS to capture camera footage.'; this.notify(); return;
     }
     if (!this.ownsLock) { this.error = 'The owner is running in another tab. Close that tab before starting cameras here.'; this.notify(); return; }
     if (this.busy) return;
@@ -468,7 +468,7 @@ export class OwnerSession {
   }
   clearReport(id: string) { this.reports.delete(id); this.tick(); }
   connect(token: string) {
-    if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) { this.error = 'Enter the analyzer key from the Mac .env file.'; this.notify(); return; }
+    if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) { this.error = 'Enter the 32–256 character sync key from the server .env file.'; this.notify(); return; }
     if (typeof navigator.locks?.request === 'function' && !this.ownsLock) { this.localAuthorizationState = 'Owner running in another tab'; this.notify(); return; }
     this.manuallyDisconnected = false;
     this.token = token; this.publishing = true; this.publisherState = 'Connecting…'; this.nextPublishAt = 0; this.publishFailures = 0;

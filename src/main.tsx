@@ -8,3 +8,6 @@ import './app/app.css';
 const root = document.getElementById('root');
 if (!root) throw new Error('Application root is missing');
 createRoot(root).render(<StrictMode><AppErrorBoundary><App /></AppErrorBoundary></StrictMode>);
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+}
