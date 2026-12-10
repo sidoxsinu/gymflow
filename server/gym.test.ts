@@ -66,12 +66,12 @@ it('registers and authenticates an owner without exposing password material', as
   const base = `http://127.0.0.1:${address.port}`;
   const headers = { ...{ 'Content-Type': 'application/json', Origin: base, 'X-GymFlow-Local': '1' } };
   try {
-    const registered = await (await fetch(`${base}/api/auth/register`, { method: 'POST', headers, body: JSON.stringify({ email: 'owner@example.com', password: 'strong-password-123', displayName: 'Owner' }) })).json();
+    const registered = await (await fetch(`${base}/api/auth/register`, { method: 'POST', headers, body: JSON.stringify({ email: 'owner@example.com', password: 'simple6', displayName: 'Owner' }) })).json();
     expect(registered.owner.email).toBe('owner@example.com');
     expect(registered.token).toEqual(expect.any(String));
     expect(JSON.stringify(registered)).not.toContain('passwordHash');
-    expect((await fetch(`${base}/api/auth/register`, { method: 'POST', headers, body: JSON.stringify({ email: 'owner@example.com', password: 'strong-password-123', displayName: 'Owner' }) })).status).toBe(409);
-    const signedIn = await (await fetch(`${base}/api/auth/login`, { method: 'POST', headers, body: JSON.stringify({ email: 'owner@example.com', password: 'strong-password-123' }) })).json();
+    expect((await fetch(`${base}/api/auth/register`, { method: 'POST', headers, body: JSON.stringify({ email: 'owner@example.com', password: 'simple6', displayName: 'Owner' }) })).status).toBe(409);
+    const signedIn = await (await fetch(`${base}/api/auth/login`, { method: 'POST', headers, body: JSON.stringify({ email: 'owner@example.com', password: 'simple6' }) })).json();
     expect(signedIn.owner.id).toBe(registered.owner.id);
     const authHeaders = { ...headers, Authorization: `Bearer ${signedIn.token}` };
     expect((await (await fetch(`${base}/api/auth/me`, { headers: authHeaders })).json()).owner.email).toBe('owner@example.com');

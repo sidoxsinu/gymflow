@@ -270,8 +270,8 @@ export function gymStore(file?: string, supabase?: SupabaseBridge, options: { an
   };
   router.post('/auth/register', json({ limit: '4kb' }), async (req, res) => {
     if (!isLocalOwnerRequest(req, true) && !isSameOriginHostedRequest(req, true)) { res.sendStatus(403); return; }
-    const parsed = z.strictObject({ email: z.string().email().max(254), password: z.string().min(10).max(128), displayName: z.string().trim().min(1).max(80) }).safeParse(req.body);
-    if (!parsed.success) { res.status(400).json({ error: 'Use a valid email, a name and a password of at least 10 characters.' }); return; }
+    const parsed = z.strictObject({ email: z.string().email().max(254), password: z.string().min(6).max(128), displayName: z.string().trim().min(1).max(80) }).safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: 'Use a valid email, a name and a password of at least 6 characters. No symbols are required.' }); return; }
     const email = normalizeOwnerEmail(parsed.data.email);
     if (await loadOwnerByEmail(email)) { res.status(409).json({ error: 'An owner account already exists for this email. Sign in instead.' }); return; }
     const account = makeOwnerAccount(email, parsed.data.password, parsed.data.displayName);

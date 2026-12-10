@@ -35,11 +35,11 @@ export function OwnerAuth({ onAuthenticated }: { onAuthenticated: (owner: OwnerA
       }}>
         {mode === 'register' && <label>Your name<input name="displayName" autoComplete="name" required maxLength={80} placeholder="Alex Carter" /></label>}
         <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="you@example.com" /></label>
-        <label>Password<input name="password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required minLength={mode === 'register' ? 10 : 1} placeholder={mode === 'register' ? 'At least 10 characters' : 'Your password'} /></label>
+        <label>Password<input name="password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required minLength={mode === 'register' ? 6 : 1} placeholder={mode === 'register' ? '6 characters · no symbols required' : 'Your password'} /></label>
         {message && <p className="gf-auth-error" role="alert">{message}</p>}
         <button className="gf-btn gf-btn--primary gf-btn--full" disabled={busy}>{busy ? 'Connecting…' : mode === 'register' ? 'Create owner account' : 'Sign in'}</button>
       </form>
-      <p className="gf-auth-note">Your account protects gym settings and member data. Camera video stays local to the monitoring device.</p>
+      <p className="gf-auth-note">Use a short password you can remember. Your account protects gym settings and member data; camera video stays local to the monitoring device.</p>
     </div>
   </main>;
 }
