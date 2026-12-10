@@ -264,6 +264,31 @@ export function OwnerView(props: OwnerViewProps) {
               </section>
           )}
 
+          {section === 'dashboard' && props.cameras.length === 0 && (
+            <section className="gf-card gf-onboarding-strip" aria-label="Quick setup checklist">
+              <div className="gf-card-head">
+                <div>
+                  <h2>Quick Setup</h2>
+                  <p className="gf-card-sub">Follow these steps to configure your gym and share live availability with members.</p>
+                </div>
+              </div>
+              <div className="gf-onboarding-steps">
+                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => jumpToSetupCard('gf-gym-management')}>
+                  1. {props.gymName ? `Gym: ${props.gymName}` : 'Create Gym'}
+                </button>
+                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setSection('equipment')}>
+                  2. Equipment ({props.machines.length})
+                </button>
+                <button type="button" className="gf-btn gf-btn--primary gf-btn--sm" onClick={openSetup}>
+                  3. Add Camera &amp; Zones
+                </button>
+                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => jumpToSetupCard('gf-member-connect')}>
+                  4. Share Member QR
+                </button>
+              </div>
+            </section>
+          )}
+
               <div className={section === 'dashboard' ? 'gf-owner-grid gf-owner-grid--primary' : `gf-owner-camera-row${compactCameras ? ' gf-owner-camera-row--compact' : ''}`}>
                 <CameraGridCard
                   cameras={props.cameras}
