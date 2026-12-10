@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
 const LandingPage = lazy(() => import('./LandingPage.js'));
-const DemoSandboxRoute = lazy(() => import('./DemoSandboxRoute.js'));
 const ExerciseLibraryRoute = lazy(() => import('./ExerciseLibraryRoute.js'));
 const CameraNodeRoute = lazy(() => import('./CameraNodeRoute.js'));
 const OwnerRoute = lazy(() => import('./OwnerRoute.js'));
@@ -32,7 +31,6 @@ export function App() {
   let screen;
   if (import.meta.env.DEV && path === '/__preview' && Preview) screen = <Preview />;
   else if (path === '/') screen = <LandingPage onNavigate={navigate} />;
-  else if (path === '/demo') screen = <DemoSandboxRoute onNavigate={navigate} />;
   else if (path === '/exercises') screen = <ExerciseLibraryRoute onNavigate={navigate} />;
   else if (path === '/camera') screen = <CameraNodeRoute onNavigate={navigate} />;
   else if (OWNER_PATHS.includes(path)) screen = <OwnerRoute pathname={path} onNavigate={navigate} />;
@@ -51,7 +49,6 @@ export function App() {
         <p>The page you requested does not exist.</p>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 12 }}>
           <button type="button" className="gf-btn gf-btn--primary" onClick={() => navigate('/')}>Back to GymFlow</button>
-          <button type="button" className="gf-btn gf-btn--secondary" onClick={() => navigate('/demo')}>Open Interactive Demo</button>
         </div>
       </main>
     );

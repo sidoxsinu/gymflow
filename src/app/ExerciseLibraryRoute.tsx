@@ -48,9 +48,6 @@ export default function ExerciseLibraryRoute({ onNavigate }: { onNavigate: (path
           <BrandWordmark subtitle="Exercise Library" />
         </div>
         <nav className="gf-subpage-nav" aria-label="Library navigation">
-          <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/demo')}>
-            Interactive Demo
-          </button>
           <button type="button" className="gf-btn gf-btn--primary gf-btn--sm" onClick={() => onNavigate('/plan')}>
             Build a Plan
           </button>

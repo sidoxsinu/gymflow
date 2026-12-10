@@ -11,9 +11,6 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
           <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/exercises')}>
             Exercises
           </button>
-              <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/demo')}>
-            Explore Sample
-          </button>
           <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/owner')}>
             Owner Console
           </button>
@@ -36,11 +33,8 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
                 <PlayIcon size={16} />
                 <span>Set up your gym</span>
               </button>
-              <button type="button" className="gf-btn gf-btn--secondary" onClick={() => onNavigate('/demo')}>
-                <span>Explore the sample</span>
-              </button>
             </div>
-            <p className="gf-landing-status" role="status">Create a gym, invite members with a secure QR link, or explore the isolated sample workspace.</p>
+            <p className="gf-landing-status" role="status">Create a gym, connect a camera, and invite members with a secure QR link.</p>
           </div>
         </section>
 
@@ -101,8 +95,8 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
           <div className="gf-landing-step">
             <span className="gf-num">01</span>
             <div>
-              <strong>Connect or explore</strong>
-              <p>Try the interactive sandbox immediately or connect a live camera in Owner Console.</p>
+              <strong>Connect your camera</strong>
+              <p>Start in Owner Console and map the stations your members use.</p>
             </div>
           </div>
           <div className="gf-landing-step">
