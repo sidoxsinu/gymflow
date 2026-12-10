@@ -25,7 +25,7 @@ export async function enumerateCameras(): Promise<MediaDeviceInfo[]> {
 export async function openCamera(id: string, name: string, input: { deviceId: string } | { file: File }, onInvalidated: () => void): Promise<CameraRuntime> {
   const video = document.createElement('video');
   video.muted = true; video.playsInline = true; video.autoplay = true;
-  video.style.cssText = 'display:block;width:auto;max-width:100%;height:auto;background:#181818';
+  video.style.cssText = 'display:block;width:100%;max-width:100%;height:auto;background:#181818';
   let stream: MediaStream | null = null; let url: string | null = null; let frameHandle: number | null = null;
   let lastTotalFrames: number | null = null;
   let frameCountHighWater: number | null = null;
