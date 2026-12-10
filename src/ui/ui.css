@@ -729,6 +729,55 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Keep the same video nodes visible while changing owner sections or focus. */
+.gf-camera-grid--focused {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.gf-camera-panel--focused {
+  order: -1;
+  flex: 1 1 55%;
+}
+
+.gf-camera-panel--secondary {
+  flex: 0 1 220px;
+}
+
+.gf-owner-camera-row--compact {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+}
+
+.gf-card--cameras-compact .gf-camera-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+}
+
+.gf-card--cameras-compact .gf-camera-panel {
+  display: grid;
+  grid-template-columns: 144px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 12px;
+}
+
+.gf-card--cameras-compact .gf-camera-slot {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+}
+
+.gf-card--cameras-compact .gf-camera-top,
+.gf-card--cameras-compact .gf-camera-foot,
+.gf-card--cameras-compact .gf-inline-alert {
+  grid-column: 2;
+}
+
+.gf-card--cameras-compact .gf-camera-panel--focused {
+  border-color: var(--text);
+}
+
 .gf-camera-panel {
   border: 1px solid var(--border);
   border-radius: var(--radius);

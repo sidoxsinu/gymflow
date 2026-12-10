@@ -225,8 +225,8 @@ export function computeOwnerSummary(input: {
       alerts.push({
         id: `blind-${machine.id}`,
         severity: 'info',
-        title: `Unmapped blind spot: ${machine.name}`,
-        description: `${machine.id} has no active camera observation. Map a zone or file a 2-min manual report.`,
+        title: `No fresh evidence: ${machine.name}`,
+        description: `${machine.id} has no reliable current observation. Check source health and calibration, or file a staff-verified 2-min report.`,
         actionLabel: 'Configure',
         actionType: 'select-equipment',
         targetId: machine.id,

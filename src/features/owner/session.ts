@@ -219,11 +219,10 @@ export class OwnerSession {
     const detector = this.detector;
     const candidates = [...this.cameras.values()].filter((camera) => !camera.stopped && !camera.obstructed);
     const camera = candidates.length ? candidates[this.roundRobin++ % candidates.length] : undefined;
-    if (!camera || !detector || camera.video.paused || camera.video.readyState < 2 || camera.video.currentTime === camera.processedTime) {
+    const now = performance.now();
+    if (!camera || !detector || !camera.sampleFrame(now) || camera.video.currentTime === camera.processedTime) {
       this.scheduleInference(); return;
     }
-    const now = performance.now();
-    if (!camera.video.requestVideoFrameCallback) camera.frameAt = now;
     if (camera.frameAt === null || now - camera.frameAt >= DEFAULT_THRESHOLDS.observationTtlMs) { this.scheduleInference(); return; }
     const observedAt = camera.frameAt;
     const videoTime = camera.video.currentTime;
@@ -233,7 +232,7 @@ export class OwnerSession {
     this.inFlight = true;
     try {
       const boxes = await detector.detect(camera.video);
-      if (!this.active || generation !== this.generation || camera.stopped || camera.obstructed || epoch !== this.evidenceEpoch) return;
+      if (!this.active || generation !== this.generation || !camera.sampleFrame(performance.now()) || epoch !== this.evidenceEpoch) return;
       camera.boxes = boxes; camera.health = 'online'; camera.error = null;
       camera.inferenceFps = 1000 / Math.max(1, performance.now() - now + 120 * Math.max(1, candidates.length));
       for (const zone of this.config.zones.filter((item) => item.cameraId === camera.id)) {
@@ -262,7 +261,7 @@ export class OwnerSession {
     }
     this.lastTickAt = now;
     for (const camera of this.cameras.values()) {
-      if (camera.obstructed || camera.video.paused || camera.frameAt === null || now - camera.frameAt >= DEFAULT_THRESHOLDS.observationTtlMs) {
+      if (!camera.sampleFrame(now) || camera.frameAt === null || now - camera.frameAt >= DEFAULT_THRESHOLDS.observationTtlMs) {
         camera.health = camera.stopped ? 'offline' : 'degraded'; camera.boxes = [];
         for (const [id, observation] of this.observations) if (observation.cameraId === camera.id) this.observations.delete(id);
       }

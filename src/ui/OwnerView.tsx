@@ -52,6 +52,10 @@ export function OwnerView(props: OwnerViewProps) {
   const utilRatio =
     summary.overallUtilizationPct !== null ? summary.overallUtilizationPct / 100 : 0;
   const firstCameraId = props.cameras[0]?.id;
+  const compactCameras = section !== 'dashboard' && section !== 'cameras';
+  const openSetup = () => { setSection('cameras'); props.onAddCamera(); };
+  const editZones = (id: string) => { setSection('cameras'); props.onEditZones(id); };
+  const selectEquipment = (id: string) => { setSection('cameras'); props.onSelectEquipment(id); };
 
   return (
     <div className="gf-owner">
@@ -114,7 +118,7 @@ export function OwnerView(props: OwnerViewProps) {
             <button
               type="button"
               className="gf-btn gf-btn--primary"
-              onClick={props.onAddCamera}
+              onClick={openSetup}
             >
               <PlusIcon size={16} />
               <span>Add Camera</span>
@@ -163,7 +167,6 @@ export function OwnerView(props: OwnerViewProps) {
           )}
 
           {section === 'dashboard' && (
-            <>
               <section className="gf-kpi-strip" aria-label="Measured summary metrics">
                 <article className="gf-kpi-card">
                   <div className="gf-kpi-icon">
@@ -199,7 +202,7 @@ export function OwnerView(props: OwnerViewProps) {
                         centerValue={
                           summary.overallUtilizationPct !== null
                             ? `${summary.overallUtilizationPct}%`
-                            : '0%'
+                            : '—'
                         }
                       />
                     </div>
@@ -244,23 +247,27 @@ export function OwnerView(props: OwnerViewProps) {
                   </div>
                 </article>
               </section>
+          )}
 
-              <div className="gf-owner-grid gf-owner-grid--primary">
+              <div className={section === 'dashboard' ? 'gf-owner-grid gf-owner-grid--primary' : `gf-owner-camera-row${compactCameras ? ' gf-owner-camera-row--compact' : ''}`}>
                 <CameraGridCard
                   cameras={props.cameras}
-                  onAddCamera={props.onAddCamera}
-                  onEditZones={props.onEditZones}
+                  compact={compactCameras}
+                  onAddCamera={openSetup}
+                  onEditZones={editZones}
                   onRemoveCamera={props.onRemoveCamera}
                 />
-                <EquipmentStatusCard
+                {section === 'dashboard' && <EquipmentStatusCard
                   machines={props.machines}
                   utilization={props.utilization}
                   onViewAll={() => setSection('equipment')}
-                  onSelectEquipment={props.onSelectEquipment}
+                  onSelectEquipment={selectEquipment}
                   onManualReport={props.onManualReport}
-                />
+                />}
               </div>
 
+          {section === 'dashboard' && (
+            <>
               <div className="gf-owner-grid gf-owner-grid--even">
                 <EventsCard
                   events={props.events}
@@ -279,35 +286,29 @@ export function OwnerView(props: OwnerViewProps) {
                   machines={props.machines}
                   cameras={props.cameras}
                   onManageZones={() =>
-                    firstCameraId ? props.onEditZones(firstCameraId) : props.onAddCamera()
+                    firstCameraId ? editZones(firstCameraId) : openSetup()
                   }
-                  onSelectEquipment={props.onSelectEquipment}
+                  onSelectEquipment={selectEquipment}
                 />
                 <AlertsCard
                   summary={summary}
-                  onAddCamera={props.onAddCamera}
-                  onEditZones={props.onEditZones}
-                  onSelectEquipment={props.onSelectEquipment}
+                  onAddCamera={openSetup}
+                  onEditZones={editZones}
+                  onSelectEquipment={selectEquipment}
                 />
               </div>
             </>
           )}
 
-          {section === 'cameras' && (
+          {(section === 'cameras' || section === 'settings') && (
             <div className="gf-owner-stack">
-              <CameraGridCard
-                cameras={props.cameras}
-                onAddCamera={props.onAddCamera}
-                onEditZones={props.onEditZones}
-                onRemoveCamera={props.onRemoveCamera}
-              />
               <ZoneCoverageCard
                 machines={props.machines}
                 cameras={props.cameras}
                 onManageZones={() =>
-                  firstCameraId ? props.onEditZones(firstCameraId) : props.onAddCamera()
+                  firstCameraId ? editZones(firstCameraId) : openSetup()
                 }
-                onSelectEquipment={props.onSelectEquipment}
+                onSelectEquipment={selectEquipment}
               />
             </div>
           )}
@@ -318,14 +319,14 @@ export function OwnerView(props: OwnerViewProps) {
                 machines={props.machines}
                 utilization={props.utilization}
                 expandedAll
-                onSelectEquipment={props.onSelectEquipment}
+                onSelectEquipment={selectEquipment}
                 onManualReport={props.onManualReport}
               />
               <AlertsCard
                 summary={summary}
-                onAddCamera={props.onAddCamera}
-                onEditZones={props.onEditZones}
-                onSelectEquipment={props.onSelectEquipment}
+                onAddCamera={openSetup}
+                onEditZones={editZones}
+                onSelectEquipment={selectEquipment}
               />
             </div>
           )}

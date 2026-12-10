@@ -28,21 +28,22 @@ import { StatusPill } from '../components.js';
 
 export function CameraGridCard({
   cameras,
+  compact = false,
   onAddCamera,
   onEditZones,
   onRemoveCamera,
 }: {
   cameras: CameraViewModel[];
+  compact?: boolean;
   onAddCamera: () => void;
   onEditZones: (cameraId: string) => void;
   onRemoveCamera: (cameraId: string) => void;
 }) {
   const [filter, setFilter] = useState<string>('all');
-  const visibleCameras =
-    filter === 'all' ? cameras : cameras.filter((camera) => camera.id === filter);
+  const effectiveFilter = cameras.some((camera) => camera.id === filter) ? filter : 'all';
 
   return (
-    <section className="gf-card gf-card--cameras" aria-labelledby="gf-cameras-heading">
+    <section className={`gf-card gf-card--cameras${compact ? ' gf-card--cameras-compact' : ''}`} aria-labelledby="gf-cameras-heading">
       <div className="gf-card-head">
         <div className="gf-card-title-group">
           <span className="gf-icon-badge" aria-hidden="true">
@@ -57,17 +58,17 @@ export function CameraGridCard({
               </span>
             </div>
             <p className="gf-card-sub">
-              Local person detection and zone occupancy across configured camera views.
+              {compact ? 'Previews stay active while you work. Video remains on this Mac.' : 'Local person detection and zone occupancy across configured camera views.'}
             </p>
           </div>
         </div>
         <div className="gf-card-actions">
           {cameras.length > 1 && (
-            <div className="gf-filter-pills" role="group" aria-label="Filter cameras">
+            <div className="gf-filter-pills" role="group" aria-label="Focus camera">
               <button
                 type="button"
-                className={`gf-pill-tab ${filter === 'all' ? 'is-active' : ''}`}
-                aria-pressed={filter === 'all'}
+                className={`gf-pill-tab ${effectiveFilter === 'all' ? 'is-active' : ''}`}
+                aria-pressed={effectiveFilter === 'all'}
                 onClick={() => setFilter('all')}
               >
                 All Views
@@ -76,8 +77,8 @@ export function CameraGridCard({
                 <button
                   key={cam.id}
                   type="button"
-                  className={`gf-pill-tab ${filter === cam.id ? 'is-active' : ''}`}
-                  aria-pressed={filter === cam.id}
+                  className={`gf-pill-tab ${effectiveFilter === cam.id ? 'is-active' : ''}`}
+                  aria-pressed={effectiveFilter === cam.id}
                   onClick={() => setFilter(cam.id)}
                 >
                   {cam.name}
@@ -92,7 +93,7 @@ export function CameraGridCard({
         </div>
       </div>
 
-      {visibleCameras.length === 0 ? (
+      {cameras.length === 0 ? (
         <div className="gf-empty-box">
           <CameraIcon size={24} />
           <p className="gf-empty-title">No camera sources running</p>
@@ -107,10 +108,10 @@ export function CameraGridCard({
         </div>
       ) : (
         <div
-          className={`gf-camera-grid ${visibleCameras.length === 1 ? 'gf-camera-grid--single' : ''}`}
+          className={`gf-camera-grid ${cameras.length === 1 ? 'gf-camera-grid--single' : ''}${effectiveFilter !== 'all' ? ' gf-camera-grid--focused' : ''}`}
         >
-          {visibleCameras.map((camera) => (
-            <article key={camera.id} className="gf-camera-panel">
+          {cameras.map((camera) => (
+            <article key={camera.id} className={`gf-camera-panel${effectiveFilter !== 'all' ? camera.id === effectiveFilter ? ' gf-camera-panel--focused' : ' gf-camera-panel--secondary' : ''}`}>
               <div className="gf-camera-top">
                 <div className="gf-camera-ident">
                   <CameraIcon size={15} />
@@ -666,7 +667,7 @@ export function ZoneCoverageCard({
                       <CameraIcon size={13} />
                       <span>
                         {noSource
-                          ? 'Unmapped'
+                          ? 'No fresh evidence'
                           : machine.source === 'manual'
                             ? 'Manual'
                             : 'Mapped'}
