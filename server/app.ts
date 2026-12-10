@@ -13,6 +13,8 @@ import { gymStore } from './gym.js';
 import { createVisionRouter } from './vision.js';
 import { createWorkoutAiRouter } from './workout-ai.js';
 import { createAdviceRouter } from './advice.js';
+import { createSupabaseBridge } from './supabase.js';
+import { createExerciseRouter } from './exercises.js';
 
 export interface AppOptions {
   token: string; relay?: Relay; staticDirectory?: string;
@@ -26,7 +28,8 @@ export function createApp(options: AppOptions) {
   const expectedToken = createHash('sha256').update(options.token).digest();
   const app = express();
   const relay = options.relay ?? createRelay();
-  const gym = gymStore(options.gymDataFile);
+  const supabase = createSupabaseBridge();
+  const gym = gymStore(options.gymDataFile, supabase);
   const clients = new Set<Response>();
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
@@ -39,9 +42,32 @@ export function createApp(options: AppOptions) {
   const measurement = options.demoMeasurements ? demoLatency(relay) : null;
   if (measurement) app.use('/api/demo/latency', measurement.router);
   app.use('/api', gym.router);
+  app.use('/api/exercises', createExerciseRouter());
   app.use('/api/local/vision', createVisionRouter());
   app.use('/api/workout-ai', gym.authorizeAi, createWorkoutAiRouter());
   app.use('/api/advice', gym.authorizeAi, createAdviceRouter());
+  app.get('/api/integrations', async (_req, res) => {
+    const supabaseConnected = supabase.configured ? await supabase.ping() : false;
+    res.json({
+      supabase: { configured: supabase.configured, connected: supabaseConnected, urlHost: supabase.urlHost },
+      openai: {
+        visionEnabled: process.env.VISION_ENABLED === '1' && Boolean(process.env.OPENAI_API_KEY),
+        workoutEnabled: process.env.WORKOUT_AI_ENABLED === '1' && Boolean(process.env.OPENAI_API_KEY),
+      },
+      exerciseDb: { provider: 'wger+curated' },
+    });
+  });
+  let persistedEventCount = 0;
+  const unsubscribeSupabase = supabase.configured ? relay.subscribe(() => {
+    const currentGym = gym.gym();
+    if (!currentGym) return;
+    const allEvents = relay.events();
+    if (allEvents.length > persistedEventCount) {
+      const fresh = allEvents.slice(persistedEventCount);
+      persistedEventCount = allEvents.length;
+      for (const event of fresh) void supabase.recordEquipmentEvent(currentGym.id, event);
+    }
+  }) : () => {};
   // Local machine possession is the owner boundary. LAN clients never receive this key.
   // Exact Host/Origin + a non-simple header block DNS rebinding and cross-site browser requests.
   app.post('/api/local/session', (req, res) => {
@@ -127,6 +153,7 @@ export function createApp(options: AppOptions) {
   }, options.heartbeatMs ?? SSE_HEARTBEAT_MS);
   tick.unref(); heartbeat.unref();
   function close() {
+    unsubscribeSupabase();
     measurement?.close();
     clearInterval(tick); clearInterval(heartbeat);
     for (const client of clients) client.end();

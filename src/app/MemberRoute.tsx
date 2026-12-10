@@ -70,6 +70,7 @@ export default function MemberRoute() {
     {gym.error && !homeOnly && <p role="status">{gym.error}</p>}
   </main>;
   function switchAccessMode() {
+    member.onClearPlan?.();
     if (membership) {
       localStorage.removeItem(memberKey);
       setMembership(null);

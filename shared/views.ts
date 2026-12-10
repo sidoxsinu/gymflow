@@ -39,7 +39,7 @@ export interface MemberViewProps {
   gymName: string; connection: ConnectionState; mode: Snapshot['mode'];
   machines: PublicMachine[]; plan: WorkoutPlan | null; templates: WorkoutTemplate[];
   recommendation: RerouteProposal | null; error: string | null; nowMs: number;
-  onCreatePlan: (input: PlanInput) => void; onApplyReroute: (proposalId: string) => void;
+  onCreatePlan: (input: PlanInput) => void; onClearPlan?: () => void; onApplyReroute: (proposalId: string) => void;
   onStart: (exerciseId: string) => void; onComplete: (exerciseId: string) => void;
   onLock: (exerciseId: string, locked: boolean) => void;
 }

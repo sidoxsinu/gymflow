@@ -10,10 +10,12 @@ import { homeAlternatives, substituteHomeExercise } from '../home/substitutions.
 import { gymAlternatives, substituteGymExercise } from './substitutions.js';
 import { applyReroute, completeExercise, createPlan, recommend, setExerciseLock, startExercise, updateHomePlan, logExerciseSet, logExerciseInterval } from './planner.js';
 import type { PlanResult, RoutingContext } from './planner.js';
-import { browserPlanStorage, readPlan, savePlan } from './storage.js';
+import { browserPlanStorage, clearPlanStorage, readPlan, savePlan } from './storage.js';
 import { homeSetupSchema } from '../home/home.js';
 import type { HomeSetup } from '../home/home.js';
 import { readHomeSetup, saveHomeSetup } from '../home/storage.js';
+import { getExerciseDetails, prefetchExerciseLibrary } from './exerciseCatalog.js';
+import { workoutPlanSchema } from '../../../shared/domain.js';
 
 export function useMemberController(input: { snapshot: Snapshot | null; connection: ConnectionState }, profile: FitnessProfile = defaultFitnessProfile, memberToken?: string): MemberViewProps {
   const [restored] = useState(() => readPlan(browserPlanStorage(), Date.now()));
@@ -26,15 +28,42 @@ export function useMemberController(input: { snapshot: Snapshot | null; connecti
   const profileKeyRef = useRef(profileKey); profileKeyRef.current = profileKey;
   const tokenRef = useRef(memberToken); tokenRef.current = memberToken;
   const [aiGeneration, setAiGeneration] = useState({ enabled: false, busy: false, message: null as string | null });
+  const [, setLibraryLoaded] = useState(0);
   const aiRequest = useRef<AbortController | null>(null);
   useEffect(() => {
     const statusRequest = new AbortController();
+    prefetchExerciseLibrary(() => setLibraryLoaded((n) => n + 1));
     void fetch('/api/workout-ai', { cache: 'no-store', signal: statusRequest.signal }).then(async (response) => {
       const value: unknown = response.ok ? await response.json() : null;
       if (!statusRequest.signal.aborted) setAiGeneration((previous) => ({ ...previous, enabled: Boolean(value && typeof value === 'object' && 'enabled' in value && value.enabled === true) }));
     }).catch(() => { /* Local generation always remains available. */ });
     return () => { statusRequest.abort(); aiRequest.current?.abort(); aiRequest.current = null; };
   }, []);
+  useEffect(() => {
+    if (!memberToken) return;
+    const controller = new AbortController();
+    void fetch('/api/workouts', { headers: { Authorization: `Bearer ${memberToken}` }, signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const body = await res.json() as { workouts?: unknown };
+        if (!Array.isArray(body.workouts)) return;
+        const remote = body.workouts.flatMap((entry) => {
+          const parsed = workoutPlanSchema.safeParse(entry);
+          return parsed.success && parsed.data.exercises.every((ex) => ex.state === 'completed') ? [parsed.data] : [];
+        });
+        if (!remote.length || controller.signal.aborted) return;
+        const byId = new Map(historyRef.current.map((item) => [item.id, item]));
+        for (const item of remote) if (!byId.has(item.id)) byId.set(item.id, item);
+        const merged = [...byId.values()].slice(0, 50);
+        if (merged.length !== historyRef.current.length) {
+          historyRef.current = merged;
+          setHistory(merged);
+          saveHistory(browserPlanStorage(), merged);
+        }
+      })
+      .catch(() => { /* Local browser history stays intact offline. */ });
+    return () => controller.abort();
+  }, [memberToken]);
   const [previewBudget, setPreviewBudget] = useState<{ profileKey: string; seconds: number } | null>(null);
   const onPreviewBudgetChange = useCallback((seconds: number) => {
     if (Number.isInteger(seconds) && seconds >= 300 && seconds <= 14_400) setPreviewBudget((previous) => previous?.profileKey === profileKey && previous.seconds === seconds ? previous : { profileKey, seconds });
@@ -74,6 +103,13 @@ export function useMemberController(input: { snapshot: Snapshot | null; connecti
     if (completedHistory !== historyRef.current) {
       historyRef.current = completedHistory; setHistory(completedHistory);
       historyError = saveHistory(browserPlanStorage(), completedHistory);
+      if (tokenRef.current) {
+        void fetch('/api/workouts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenRef.current}` },
+          body: JSON.stringify(result.plan),
+        }).catch(() => { /* Local history remains saved if server sync is offline. */ });
+      }
     }
     setError(savePlan(browserPlanStorage(), result.plan) ?? setupError ?? historyError);
   }
@@ -147,17 +183,29 @@ export function useMemberController(input: { snapshot: Snapshot | null; connecti
       const response = await fetch('/api/workout-ai', { method: 'POST', signal: request.signal,
         headers: { 'Content-Type': 'application/json', 'X-GymFlow-Local': '1', ...(memberToken ? { Authorization: `Bearer ${memberToken}` } : {}) },
         body: JSON.stringify({ goal: profile.goal, level: profile.level, timeBudgetMinutes: planInput.durationBudgetSec / 60,
-          candidates: candidate.plan.exercises.map(({ id: exerciseId, name, durationSec, sets, reps, restSec }) => ({ id: exerciseId, name, durationSec, sets, reps, restSec })) }),
+          candidates: candidate.plan.exercises.map(({ id: exerciseId, name, durationSec, sets, reps, restSec, eligibleEquipmentIds }) => {
+            const details = getExerciseDetails(name);
+            const linked = inputRef.current.snapshot?.machines.filter((m) => eligibleEquipmentIds.includes(m.id)) ?? [];
+            const machineStatus = linked.some((m) => m.status === 'available' && !m.conflict) ? 'available' as const
+              : linked.some((m) => m.status === 'occupied') ? 'occupied' as const : undefined;
+            return {
+              id: exerciseId, name, durationSec, sets, reps, restSec,
+              ...(details?.primaryMuscles.length ? { muscles: details.primaryMuscles } : {}),
+              ...(machineStatus ? { machineStatus } : {}),
+            };
+          }) }),
       });
       if (!response.ok) throw new Error('AI unavailable');
-      const selected = applyAiSelection(candidate.plan, await response.json());
+      const aiBody = await response.json() as { rationale?: unknown };
+      const selected = applyAiSelection(candidate.plan, aiBody);
       if (!selected.ok) throw new Error('Invalid selection');
       if (!stillCurrent()) return;
       if (!registryStillMatches(selected.plan)) {
         setError('Gym equipment changed while generating. Review the refreshed preview and create a new plan.'); return;
       }
       commit(selected, setup?.success ? setup.data : undefined);
-      setAiGeneration((previous) => ({ ...previous, message: 'AI selected approved exercises. Exercise doses and constraints remain curated; review the plan before starting.' }));
+      const rationale = typeof aiBody.rationale === 'string' && aiBody.rationale.trim() ? ` ${aiBody.rationale.trim()}` : '';
+      setAiGeneration((previous) => ({ ...previous, message: `AI selected approved exercises.${rationale} Exercise doses and constraints remain curated; review the plan before starting.` }));
     } catch {
       if (stillCurrent()) {
         if (!registryStillMatches(candidate.plan)) { setError('Gym equipment changed while generating. Review the refreshed preview.'); return; }
@@ -168,6 +216,14 @@ export function useMemberController(input: { snapshot: Snapshot | null; connecti
       clearTimeout(timeout);
       if (aiRequest.current === request) { aiRequest.current = null; setAiGeneration((previous) => ({ ...previous, busy: false, message: previous.message === 'Selecting from your approved exercise preview…' ? 'Selection stopped because the plan or profile changed. Review your current plan.' : previous.message })); }
     }
+  }
+  function onClearPlan() {
+    aiRequest.current?.abort(); aiRequest.current = null;
+    clearPlanStorage(browserPlanStorage());
+    planRef.current = null;
+    setPlan(null);
+    setError(null);
+    setAiGeneration((previous) => ({ ...previous, busy: false, message: null }));
   }
   function onApplyReroute(proposalId: string) {
     const proposal = proposalRef.current;
@@ -185,7 +241,7 @@ export function useMemberController(input: { snapshot: Snapshot | null; connecti
     onLogInterval: (exerciseId) => withPlan((current) => logExerciseInterval(current, exerciseId, Date.now())),
     onLogSet: (exerciseId, reps) => withPlan((current) => logExerciseSet(current, exerciseId, reps, Date.now())),
     aiGeneration, onGenerateAiPlan,
-    recommendation, error, nowMs, onCreatePlan, onApplyReroute,
+    recommendation, error, nowMs, onCreatePlan, onClearPlan, onApplyReroute,
     onStart: (exerciseId) => withPlan((current) => startExercise(current, exerciseId, context())),
     onComplete: (exerciseId) => withPlan((current) => completeExercise(current, exerciseId, Date.now())),
     onLock: (exerciseId, locked) => withPlan((current) => setExerciseLock(current, exerciseId, locked)),
