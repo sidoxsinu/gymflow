@@ -51,7 +51,7 @@ export function CameraGridCard({
           </span>
           <div>
             <div className="gf-title-row">
-              <h2 id="gf-cameras-heading">Live Camera Analysis</h2>
+              <h2 id="gf-cameras-heading">Camera Analysis</h2>
               <span className="gf-inline-tag">
                 <span className="gf-dot" aria-hidden="true" />
                 {cameras.filter((c) => c.health === 'online').length} active
@@ -94,18 +94,20 @@ export function CameraGridCard({
       </div>
 
       {cameras.length === 0 ? (
-        <div className="gf-empty-box">
-          <CameraIcon size={24} />
-          <p className="gf-empty-title">No camera sources running</p>
-          <p className="gf-empty-desc">
-            Video stays on this Mac. Add a local webcam or a labeled prerecorded video in
-            setup to run person detection and zone mapping.
-          </p>
-          <button type="button" className="gf-btn gf-btn--primary" onClick={onAddCamera}>
-            <PlusIcon size={16} />
-            <span>Configure Camera Source</span>
-          </button>
-        </div>
+        compact ? null : (
+          <div className="gf-empty-box">
+            <CameraIcon size={24} />
+            <p className="gf-empty-title">No camera sources running</p>
+            <p className="gf-empty-desc">
+              Video stays on this Mac. Add a local webcam or a labeled prerecorded video in
+              setup to run person detection and zone mapping.
+            </p>
+            <button type="button" className="gf-btn gf-btn--primary" onClick={onAddCamera}>
+              <PlusIcon size={16} />
+              <span>Configure Camera Source</span>
+            </button>
+          </div>
+        )
       ) : (
         <div
           className={`gf-camera-grid ${cameras.length === 1 ? 'gf-camera-grid--single' : ''}${effectiveFilter !== 'all' ? ' gf-camera-grid--focused' : ''}`}
@@ -155,11 +157,11 @@ export function CameraGridCard({
                   <button
                     type="button"
                     className="gf-btn gf-btn--xs gf-btn--ghost gf-btn--danger"
-                    aria-label={`Remove camera ${camera.name}`}
+                    aria-label={`Stop camera ${camera.name}`}
                     onClick={() => onRemoveCamera(camera.id)}
                   >
                     <TrashIcon size={15} />
-                    <span>Remove</span>
+                    <span>Stop</span>
                   </button>
                 </div>
               </div>

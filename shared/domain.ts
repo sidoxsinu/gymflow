@@ -47,6 +47,8 @@ export const exerciseSchema = z.strictObject({
   earliestStartMs: z.number().int().nonnegative().optional(),
   startedAtMs: z.number().int().nonnegative().optional(), completedAtMs: z.number().int().nonnegative().optional(),
   approvedAlternativeIds: z.array(idSchema).max(100),
+  loggedSets: z.array(z.strictObject({ reps: z.number().int().min(1).max(1000).optional(), durationSec: z.number().int().positive().max(86_400).optional(), completedAtMs: z.number().int().nonnegative() }).refine((set) => (set.reps !== undefined) !== (set.durationSec !== undefined), 'Log repetitions or interval seconds')).max(100).optional(),
+  substitutedFrom: z.string().trim().min(1).max(120).optional(),
   homeRequirements: z.array(z.enum(['bodyweight', 'mat', 'dumbbells', 'resistance-band'])).optional(),
   minimumSpace: z.enum(['standing', 'mat', 'large']).optional(),
 });
@@ -54,6 +56,7 @@ export const workoutPlanSchema = z.strictObject({
   version: z.literal(1), id: idSchema, name: z.string().trim().min(1).max(120),
   mode: z.enum(['gym', 'home']), revision: z.number().int().nonnegative(),
   durationBudgetSec: z.number().int().positive().max(86_400),
+  generation: z.enum(['curated-rules', 'ai-selection']).optional(),
   startedAtMs: z.number().int().nonnegative().optional(),
   exercises: z.array(exerciseSchema).min(1).max(100),
 }).superRefine((plan, ctx) => {
@@ -64,6 +67,11 @@ export const workoutPlanSchema = z.strictObject({
   }
   if (plan.exercises.filter((exercise) => exercise.state === 'in-progress').length > 1) {
     ctx.addIssue({ code: 'custom', message: 'Only one exercise may be in progress' });
+  }
+  for (const exercise of plan.exercises) {
+    const logs = exercise.loggedSets ?? [];
+    if (logs.length > exercise.sets || (logs.length > 0 && exercise.state === 'pending')) ctx.addIssue({ code: 'custom', message: 'Invalid logged set count or state' });
+    if (logs.some((log, index) => exercise.startedAtMs === undefined || log.completedAtMs < exercise.startedAtMs || (index > 0 && log.completedAtMs < logs[index - 1]!.completedAtMs) || (exercise.completedAtMs !== undefined && log.completedAtMs > exercise.completedAtMs))) ctx.addIssue({ code: 'custom', message: 'Invalid logged set timestamps' });
   }
   const visiting = new Set<string>();
   const visited = new Set<string>();

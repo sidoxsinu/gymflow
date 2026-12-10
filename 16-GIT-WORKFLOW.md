@@ -1,8 +1,8 @@
 # 16 — GitHub / Git workflow
 
-One repository, `main` as the only integration baseline. Separate short-lived branches and worktrees. No direct feature pushes to main, no forced push, no fake authoring. Human authorizes repository creation, push and merges. Keep repo private during development; confirm contest visibility/submission rules before making it public. Do not include credentials, real CCTV footage, personal data or client code.
+One existing PUBLIC repository, `sidoxsinu/gymflow`, with `main` as the integration baseline. The user explicitly authorized autonomous commits, PR reviews, fixes and merges after required checks pass. Separate short-lived branches/worktrees; no direct feature pushes to main, force-pushes, bypassing failing checks or fake authoring. Do not include credentials, private footage, personal data or client code. This supersedes the original private/manual-approval instructions.
 
-## Bootstrap (human or Codex with explicit authorization)
+## Historical bootstrap (already completed; do not repeat)
 Run from the extracted PRD folder. Review contents first. If using an existing repo, stop and inspect it; never overwrite its history. `gh` is optional; create an empty GitHub repo in the browser if not installed. Authenticate using normal GitHub CLI/device flow; never paste credentials into agents.
 
 ```bash
@@ -11,7 +11,7 @@ git add .
 git commit -m "docs: initialize GymFlow product and agent specifications"
 gh auth status
 # Only if authorized and repo does not already exist:
-gh repo create gymflow --private --source=. --remote=origin --push
+gh repo create gymflow --public --source=. --remote=origin --push
 # Alternatively set origin to YOUR empty repo URL and push main.
 git remote -v
 git status --short

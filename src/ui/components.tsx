@@ -41,7 +41,7 @@ export function ConnectionPill({
     >
       <span className="gf-dot" aria-hidden="true" />
       <span>{connectionLabel(connection)}</span>
-      {(!compact || mode !== 'live') && (
+      {(!compact && (mode !== 'live' || connection !== 'live') || (compact && mode !== 'live')) && (
         <span className="gf-conn-mode">{modeLabel(mode)}</span>
       )}
     </span>

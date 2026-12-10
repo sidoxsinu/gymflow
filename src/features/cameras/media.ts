@@ -81,8 +81,9 @@ export async function openCamera(id: string, name: string, input: { deviceId: st
   }
   try {
     if ('deviceId' in input) {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: input.deviceId }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } }, audio: false });
+      stream = await navigator.mediaDevices.getUserMedia({ video: { ...(input.deviceId ? { deviceId: { exact: input.deviceId } } : {}), width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } }, audio: false });
       video.srcObject = stream;
+      runtime.deviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId || input.deviceId;
       stream.getVideoTracks().forEach((track) => {
         track.addEventListener('ended', () => invalid('Camera disconnected; remove and reconnect it'));
         track.addEventListener('mute', () => invalid('Camera frame stream interrupted'));

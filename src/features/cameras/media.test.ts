@@ -35,6 +35,15 @@ describe('camera lifecycle without hardware', () => {
     await expect(openCamera('C1', 'Synthetic', { deviceId: 'synthetic-device' }, () => undefined)).rejects.toThrow('Synthetic decode failure');
     expect(track.stop).toHaveBeenCalled(); expect(video.srcObject).toBeNull();
   });
+  it('opens the browser default in one request and records the actual track device ID', async () => {
+    const { track, getUserMedia } = setup();
+    Object.assign(track, { getSettings: () => ({ deviceId: 'actual-default-device' }) });
+    const camera = await openCamera('C1', 'Default camera', { deviceId: '' }, () => undefined);
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(getUserMedia).toHaveBeenCalledWith(expect.objectContaining({ video: expect.not.objectContaining({ deviceId: expect.anything() }) }));
+    expect(camera.deviceId).toBe('actual-default-device');
+    camera.stop();
+  });
   it('invalidates evidence on device interruption', async () => {
     const { track } = setup(); const invalidate = vi.fn();
     const camera = await openCamera('C1', 'Synthetic', { deviceId: 'synthetic-device' }, invalidate);

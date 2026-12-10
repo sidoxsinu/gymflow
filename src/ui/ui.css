@@ -746,15 +746,23 @@
 }
 
 .gf-owner-camera-row--compact {
-  position: sticky;
-  top: 8px;
-  z-index: 5;
+  position: static;
+}
+
+.gf-owner .gf-setup-card[hidden] {
+  display: none;
 }
 
 .gf-card--cameras-compact .gf-camera-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
 }
+
+/* The pinned preview must not cover setup controls underneath it. */
+.gf-card--cameras-compact .gf-camera-surface > .gf-hint,
+.gf-card--cameras-compact .gf-card-sub { display: none; }
+.gf-card--cameras-compact .gf-card-head { padding-bottom: 8px; }
+.gf-card--cameras-compact .gf-camera-panel { padding: 8px; }
 
 .gf-card--cameras-compact .gf-camera-panel {
   display: grid;
@@ -1504,7 +1512,7 @@
 
 .gf-member .gf-member-main {
   flex: 1;
-  padding: 4px max(18px, env(safe-area-inset-right, 0px)) calc(104px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+  padding: 4px max(18px, env(safe-area-inset-right, 0px)) calc(124px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
   gap: 16px;

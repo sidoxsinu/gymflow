@@ -23,6 +23,11 @@ run(['node_modules/typescript/bin/tsc', '-p', 'tsconfig.server.json']);
 
 console.log('Preparing the public person-detection model for offline use…');
 const { getModelAsset } = await import('../dist/server/model.js');
-await Promise.all(['model.json', ...Array.from({ length: 5 }, (_, i) => `group1-shard${i + 1}of5`)].map(getModelAsset));
-console.log('Model cache ready. Keep the owner tab visible and the Mac awake. Ctrl-C stops the relay.');
+try {
+  await Promise.all(['model.json', ...Array.from({ length: 5 }, (_, i) => `group1-shard${i + 1}of5`)].map(getModelAsset));
+  console.log('Model cache ready.');
+} catch {
+  console.log('Model download unavailable. The app will still start; retry person detection when connected.');
+}
+console.log('Keep the owner tab visible and the Mac awake. Ctrl-C stops the relay.');
 await import('../dist/server/index.js');

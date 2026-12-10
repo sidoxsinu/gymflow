@@ -3,12 +3,17 @@ import type { Mode, PublicMachine } from '../../../shared/api.js';
 import type { EquipmentConfig, EquipmentEvent, ManualReport, Observation, ObservedUtilization, Zone } from '../../../shared/domain.js';
 import { cameraError, enumerateCameras, openCamera } from '../cameras/media.js';
 import type { CameraRuntime } from '../cameras/media.js';
+import { readCameraBindings, saveCameraBindings } from '../cameras/bindings.js';
 import { loadDetector } from '../detection/detector.js';
 import type { PersonDetector } from '../detection/detector.js';
 import { defaultConfig, normalizeConfig, readConfig, saveConfig } from '../equipment/config.js';
 import { DEFAULT_THRESHOLDS, fuseEvidence, publicState, reduceEquipment } from '../occupancy/engine.js';
 import type { MachineMemory } from '../occupancy/engine.js';
 import { observeZone } from '../occupancy/engine.js';
+
+function isLocalOwner() {
+  return typeof location !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+}
 
 export class OwnerSession {
   config: EquipmentConfig;
@@ -23,6 +28,8 @@ export class OwnerSession {
   modelState = 'Not loaded';
   publishing = false;
   publisherState = 'Not connected';
+  memberUrls: string[] = [];
+  localAuthorizationState = 'Connecting to this Mac…';
   selectedCameraId: string | null = null;
   selectedEquipmentId: string | null = null;
   setupOpen = true;
@@ -41,6 +48,21 @@ export class OwnerSession {
   private inFlight = false;
   private roundRobin = 0;
   private token = '';
+  private manuallyDisconnected = false;
+  private localRequest: AbortController | null = null;
+  private authRetry: ReturnType<typeof setTimeout> | null = null;
+  private authAttempts = 0;
+  private rejectedSessions = 0;
+  private lockAbort: AbortController | null = null;
+  private releaseOwnerLock: (() => void) | null = null;
+  private ownsLock = false;
+  private cameraBindings = new Map<string, string>();
+  private restoredGeneration = -1;
+  private restoreEpoch = 0;
+  private cameraEpoch = 0;
+  private restoringCameras = false;
+  private nextPublishAt = 0;
+  private publishFailures = 0;
   private producerSessionId = crypto.randomUUID();
   private sequence = 0;
   private lastPublishAt = -Infinity;
@@ -54,10 +76,23 @@ export class OwnerSession {
       if (!this.active || generation !== this.generation) return;
       this.devices = devices.filter((device) => device.kind === 'videoinput');
       for (const camera of this.cameras.values()) {
-        if (camera.deviceId && !this.devices.some((device) => device.deviceId === camera.deviceId)) this.stopCamera(camera.id);
+        if (camera.deviceId && !this.devices.some((device) => device.deviceId === camera.deviceId)) {
+          // Hardware loss is not an intentional Stop: retain the local binding for replug.
+          camera.stop(); this.cameras.delete(camera.id); this.invalidateCamera(camera.id);
+        }
       }
+      void this.restoreSavedCameras(true);
       this.notify();
     }).catch(() => { if (this.active) { this.error = 'Camera list changed but could not be refreshed. Check permissions and retry.'; this.notify(); } });
+  };
+  private readonly resumeLocalOwner = () => {
+    if (!this.active || !this.ownsLock || this.manuallyDisconnected
+      || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+    this.authAttempts = 0;
+    if (this.authRetry) clearTimeout(this.authRetry);
+    this.authRetry = null;
+    void this.requestLocalAuthorization();
+    void this.restoreSavedCameras(true);
   };
 
   constructor() {
@@ -65,26 +100,156 @@ export class OwnerSession {
     try { loaded = readConfig(localStorage); }
     catch { loaded = { config: defaultConfig(), error: 'Local storage is unavailable. Configuration works in memory only for this tab.' }; }
     this.config = loaded.config; this.error = loaded.error;
+    try { this.cameraBindings = readCameraBindings(localStorage); } catch { /* Storage may be blocked. */ }
     this.machines = this.config.equipment.map((machine) => ({ ...machine, status: 'unknown', conflict: false,
       source: 'none', reason: 'No fresh camera evidence; demo registry only', lastObservedAgeMs: null }));
   }
   subscribe(listener: () => void) { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
   notify() { for (const listener of this.listeners) listener(); }
   mount() {
+    if (this.active) return;
     this.active = true; this.lastTickAt = performance.now();
     this.timer = setInterval(() => this.tick(), 250);
     navigator.mediaDevices?.addEventListener?.('devicechange', this.deviceChange);
+    globalThis.addEventListener?.('online', this.resumeLocalOwner);
+    if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', this.resumeLocalOwner);
     this.scheduleInference();
+    void this.startLocalOwner();
   }
   dispose() {
     this.active = false; this.generation++; this.publishing = false; this.token = '';
     if (this.timer) clearInterval(this.timer);
     if (this.inferTimer) clearTimeout(this.inferTimer);
+    if (this.authRetry) clearTimeout(this.authRetry);
+    this.authRetry = null; this.localRequest?.abort(); this.localRequest = null;
+    this.lockAbort?.abort(); this.lockAbort = null;
+    this.releaseOwnerLock?.(); this.releaseOwnerLock = null; this.ownsLock = false;
+    this.restoreEpoch++; this.cameraEpoch++;
     navigator.mediaDevices?.removeEventListener?.('devicechange', this.deviceChange);
+    globalThis.removeEventListener?.('online', this.resumeLocalOwner);
+    if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', this.resumeLocalOwner);
     this.publishRequest?.abort();
     for (const camera of this.cameras.values()) camera.stop();
     this.cameras.clear(); this.observations.clear(); this.reports.clear(); this.memories.clear();
     if (!this.inFlight) { this.detector?.dispose(); this.detector = null; }
+  }
+  private async startLocalOwner() {
+    if (!isLocalOwner()) {
+      this.localAuthorizationState = 'Open the owner console on this Mac using localhost.'; this.notify(); return;
+    }
+    const generation = this.generation;
+    const start = () => {
+      this.ownsLock = true;
+      if (!this.manuallyDisconnected) void this.requestLocalAuthorization();
+    };
+    if (!navigator.locks?.request) { start(); return; }
+    const controller = new AbortController(); this.lockAbort = controller;
+    this.localAuthorizationState = 'Waiting for the owner tab; close another owner tab if open.'; this.notify();
+    try {
+      await navigator.locks.request('gymflow-local-owner', { signal: controller.signal }, async () => {
+        if (!this.active || generation !== this.generation) return;
+        const held = new Promise<void>((resolve) => { this.releaseOwnerLock = resolve; });
+        start();
+        await held;
+      });
+    } catch {
+      if (this.active && generation === this.generation && !controller.signal.aborted) {
+        // If Web Locks are blocked, the relay's producer lease still prevents competing writes.
+        start();
+      }
+    }
+  }
+  async authorizeLocal() {
+    this.manuallyDisconnected = false; this.authAttempts = 0; this.rejectedSessions = 0;
+    if (this.authRetry) clearTimeout(this.authRetry);
+    this.authRetry = null;
+    await this.requestLocalAuthorization();
+  }
+  private async requestLocalAuthorization() {
+    if (!this.active || this.manuallyDisconnected || !this.ownsLock || this.localRequest || !isLocalOwner()) return;
+    const generation = this.generation;
+    const controller = new AbortController(); this.localRequest = controller;
+    const timeout = setTimeout(() => controller.abort(), 3_000);
+    this.localAuthorizationState = 'Authorizing this local owner tab…'; this.notify();
+    try {
+      const response = await fetch('/api/local/session', { method: 'POST', headers: { 'X-GymFlow-Local': '1' },
+        credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
+      if (!response.ok) throw new Error('Local authorization unavailable');
+      const body: unknown = await response.json();
+      if (!body || typeof body !== 'object' || !('token' in body) || typeof body.token !== 'string'
+        || !/^[A-Za-z0-9_-]{32,256}$/.test(body.token) || !('memberUrls' in body) || !Array.isArray(body.memberUrls)) {
+        throw new Error('Invalid local session');
+      }
+      const urls = body.memberUrls.filter((value): value is string => {
+        if (typeof value !== 'string') return false;
+        try {
+          const url = new URL(value);
+          return ['http:', 'https:'].includes(url.protocol) && url.pathname === '/workout'
+            && !url.username && !url.password && !url.search && !url.hash;
+        } catch { return false; }
+      });
+      if (!this.active || generation !== this.generation || this.manuallyDisconnected || controller.signal.aborted) return;
+      this.memberUrls = [...new Set(urls)]; this.authAttempts = 0;
+      this.localAuthorizationState = 'Authorized on this Mac';
+      this.connect(body.token);
+      void this.restoreSavedCameras();
+    } catch {
+      if (!this.active || generation !== this.generation || this.manuallyDisconnected) return;
+      this.authAttempts++;
+      this.localAuthorizationState = this.authAttempts < 6 ? 'Local server unavailable; reconnecting automatically…' : 'Local connection unavailable. Retry when the server is running.';
+      if (this.authAttempts < 6) this.authRetry = setTimeout(() => {
+        this.authRetry = null; void this.requestLocalAuthorization();
+      }, Math.min(30_000, 1_000 * 2 ** (this.authAttempts - 1)));
+    } finally {
+      clearTimeout(timeout); if (this.localRequest === controller) this.localRequest = null;
+      this.notify();
+    }
+  }
+  private persistCameraBindings() {
+    try { saveCameraBindings(this.cameraBindings, localStorage); }
+    catch { this.storageWarning = 'Camera selection works for this tab only; local storage is unavailable.'; }
+  }
+  private async restoreSavedCameras(force = false) {
+    if ((!force && this.restoredGeneration === this.generation) || !this.active || !this.ownsLock || this.restoringCameras) return;
+    this.restoredGeneration = this.generation;
+    this.restoringCameras = true;
+    const generation = this.generation; const epoch = this.restoreEpoch;
+    try {
+      // Unsupported Permissions API means explicit Start; never probe via getUserMedia on mount.
+      const permission = await navigator.permissions?.query({ name: 'camera' as PermissionName });
+      if (permission?.state !== 'granted' || !this.active || generation !== this.generation || epoch !== this.restoreEpoch) return;
+      const devices = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'videoinput');
+      if (!this.active || generation !== this.generation || epoch !== this.restoreEpoch) return;
+      this.devices = devices; this.notify();
+      for (const slot of this.config.cameras) {
+        if (!this.active || generation !== this.generation || epoch !== this.restoreEpoch) return;
+        const deviceId = this.cameraBindings.get(slot.id);
+        if (slot.mode === 'live' && deviceId && devices.some((device) => device.deviceId === deviceId) && !this.cameras.has(slot.id)) {
+          await this.addCamera(slot.id, slot.name, { deviceId });
+        }
+      }
+    } catch { /* A denied/unsupported permission query requires the explicit Start action. */ }
+    finally { this.restoringCameras = false; }
+  }
+  async startLiveCamera(slotId = '', name = '', deviceId = '') {
+    const epoch = ++this.restoreEpoch; const generation = this.generation;
+    if (!this.devices.length && this.active && this.ownsLock) {
+      try { this.devices = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'videoinput'); }
+      catch { /* An explicit Start can still request the browser's default camera. */ }
+    }
+    if (!this.active || generation !== this.generation || epoch !== this.restoreEpoch) return;
+    const available = this.devices.filter((device) => ![...this.cameras.values()].some((camera) => camera.deviceId === device.deviceId));
+    const selected = deviceId || available[0]?.deviceId || '';
+    const inactive = this.config.cameras.filter((camera) => camera.mode === 'live' && !this.cameras.has(camera.id));
+    let savedSlot = this.config.cameras.find((camera) => camera.id === slotId);
+    if (!slotId && inactive.length) {
+      const bound = inactive.filter((camera) => this.cameraBindings.get(camera.id) === selected);
+      savedSlot = bound.length === 1 ? bound[0] : inactive.length === 1 && (deviceId || available.length === 1) ? inactive[0] : undefined;
+      if (!savedSlot) {
+        this.error = 'Choose a saved camera slot and its device to preserve the correct zone mappings.'; this.notify(); return;
+      }
+    }
+    await this.addCamera(savedSlot?.id ?? slotId, name || savedSlot?.name || '', { deviceId: selected });
   }
   async refreshDevices() {
     const generation = this.generation;
@@ -115,9 +280,10 @@ export class OwnerSession {
     return this.loading;
   }
   async addCamera(slotId: string, name: string, input: { deviceId: string } | { file: File }) {
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+    if (!isLocalOwner()) {
       this.error = 'Open the owner console on Mac localhost to capture private camera footage.'; this.notify(); return;
     }
+    if (!this.ownsLock) { this.error = 'The owner is running in another tab. Close that tab before starting cameras here.'; this.notify(); return; }
     if (this.busy) return;
     if ('deviceId' in input && [...this.cameras.values()].some((camera) => camera.deviceId === input.deviceId)) {
       this.error = 'This physical camera is already active. Select a distinct source.'; this.notify(); return;
@@ -125,19 +291,33 @@ export class OwnerSession {
     const id = slotId || `C-${crypto.randomUUID()}`;
     if (this.cameras.has(id)) { this.error = 'Stop the selected camera slot before reconnecting it.'; this.notify(); return; }
     if (this.config.cameras.length >= 16 && !slotId) { this.error = 'Maximum 16 configured camera slots'; this.notify(); return; }
-    const generation = this.generation;
+    const generation = this.generation; const cameraEpoch = this.cameraEpoch;
     this.busy = true; this.error = null; this.notify();
     try {
       const runtime = await openCamera(id, name || `Camera ${this.config.cameras.length + 1}`, input, () => this.invalidateCamera(id));
-      if (!this.active || generation !== this.generation) { runtime.stop(); return; }
+      if (!this.active || generation !== this.generation || cameraEpoch !== this.cameraEpoch) { runtime.stop(); return; }
+      if (runtime.deviceId && [...this.cameras.values()].some((camera) => camera.deviceId === runtime.deviceId)) {
+        runtime.stop(); this.error = 'This physical camera is already active. Select a distinct source.'; return;
+      }
       this.cameras.set(id, runtime);
       this.updateConfig({ ...this.config, cameras: [...this.config.cameras.filter((camera) => camera.id !== id), { id, name: runtime.name, mode: runtime.mode }] });
       this.selectedCameraId = id; this.setupOpen = true;
+      if (runtime.mode === 'live' && runtime.deviceId) this.cameraBindings.set(id, runtime.deviceId);
+      else this.cameraBindings.delete(id);
+      this.persistCameraBindings();
+      if (runtime.mode === 'live') {
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          if (this.active && generation === this.generation) this.devices = devices.filter((device) => device.kind === 'videoinput');
+        } catch { /* The already opened source remains usable if enumeration is unavailable. */ }
+      }
       void this.ensureDetector();
     } catch (error) { if (this.active) this.error = cameraError(error); }
     finally { this.busy = false; this.notify(); }
   }
   stopCamera(id: string) {
+    this.restoreEpoch++; this.cameraEpoch++;
+    this.cameraBindings.delete(id); this.persistCameraBindings();
     this.cameras.get(id)?.stop(); this.cameras.delete(id); this.invalidateCamera(id);
     this.tick();
   }
@@ -184,6 +364,24 @@ export class OwnerSession {
     }
     this.updateConfig({ ...this.config, zones: [...this.config.zones.filter((item) => item.id !== zone.id), zone] });
   }
+  confirmEquipmentSetup(input: { cameraId: string; name: string; category: string; equipmentId?: string }): boolean {
+    if (!this.config.cameras.some((camera) => camera.id === input.cameraId)) {
+      this.error = 'Select a configured camera before mapping equipment.'; this.notify(); return false;
+    }
+    let equipmentId = input.equipmentId;
+    if (equipmentId && !this.config.equipment.some((equipment) => equipment.id === equipmentId)) {
+      this.error = 'That equipment was removed. Choose its current canonical ID.'; this.notify(); return false;
+    }
+    if (!equipmentId) {
+      equipmentId = `M-${crypto.randomUUID()}`;
+      this.updateConfig({ ...this.config, equipment: [...this.config.equipment,
+        { id: equipmentId, name: input.name.trim(), category: input.category }] });
+      if (!this.config.equipment.some((equipment) => equipment.id === equipmentId)) return false;
+    }
+    // Recognition never writes occupancy or enables a guessed rectangle. The owner maps usage explicitly.
+    this.selectedCameraId = input.cameraId; this.selectedEquipmentId = equipmentId; this.setupOpen = true;
+    this.notify(); return true;
+  }
   setMode(mode: Mode) {
     if (this.mode === mode) return;
     this.mode = mode; this.observations.clear(); this.memories.clear(); this.reports.clear();
@@ -191,7 +389,7 @@ export class OwnerSession {
     this.evidenceEpoch++; this.tick();
   }
   report(id: string, status: 'available' | 'occupied') {
-    if (!this.publishing) { this.error = 'Connect the owner write key before making a staff report.'; this.notify(); return; }
+    if (!this.publishing) { this.error = 'Connect the local relay before making a staff report.'; this.notify(); return; }
     if (!this.config.equipment.some((machine) => machine.id === id)) return;
     const now = performance.now();
     this.reports.set(id, { equipmentId: id, status, createdAtMs: now, expiresAtMs: now + 120_000, reason: 'Staff verified report' });
@@ -200,12 +398,22 @@ export class OwnerSession {
   clearReport(id: string) { this.reports.delete(id); this.tick(); }
   connect(token: string) {
     if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) { this.error = 'Enter the analyzer key from the Mac .env file.'; this.notify(); return; }
-    this.token = token; this.publishing = true; this.publisherState = 'Connecting…';
+    if (typeof navigator.locks?.request === 'function' && !this.ownsLock) { this.localAuthorizationState = 'Owner running in another tab'; this.notify(); return; }
+    this.manuallyDisconnected = false;
+    this.token = token; this.publishing = true; this.publisherState = 'Connecting…'; this.nextPublishAt = 0; this.publishFailures = 0;
     this.lastPublishAt = -Infinity; this.publishedSignature = ''; this.error = null;
     this.tick();
   }
-  disconnect() { this.publishing = false; this.token = ''; this.publishRequest?.abort(); this.publishRequest = null; this.publisherState = 'Disconnected'; this.notify(); }
+  disconnect() {
+    this.manuallyDisconnected = true;
+    if (this.authRetry) clearTimeout(this.authRetry);
+    this.authRetry = null; this.localRequest?.abort(); this.localRequest = null;
+    this.publishing = false; this.token = ''; this.publishRequest?.abort(); this.publishRequest = null;
+    this.publisherState = 'Disconnected'; this.localAuthorizationState = 'Disconnected by you'; this.notify();
+  }
   reset() {
+    this.restoreEpoch++; this.cameraEpoch++;
+    this.cameraBindings.clear(); this.persistCameraBindings();
     for (const camera of this.cameras.values()) camera.stop();
     this.cameras.clear(); this.reports.clear(); this.events = []; this.totalById.clear(); this.utilization = [];
     this.updateConfig(defaultConfig()); this.lastTickAt = performance.now(); this.tick();
@@ -289,7 +497,7 @@ export class OwnerSession {
     this.notify();
   }
   private async publish(now: number) {
-    if (!this.publishing || this.publishRequest) return;
+    if (!this.publishing || this.publishRequest || now < this.nextPublishAt) return;
     const signature = JSON.stringify(this.machines.map(({ id, status, source, conflict }) => ({ id, status, source, conflict }))) + this.mode;
     if (signature === this.publishedSignature && now - this.lastPublishAt < PUBLISH_INTERVAL_MS) return;
     let body;
@@ -301,17 +509,31 @@ export class OwnerSession {
     try {
       const response = await fetch('/api/analyzer/snapshot', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` },
         body: JSON.stringify(body), signal: controller.signal });
+      if (!this.active || !this.publishing || this.publishRequest !== controller) return;
       if (!response.ok) {
-        if (response.status === 401) { this.publishing = false; this.token = ''; this.error = 'Owner key rejected. Enter the current server analyzer key.'; this.publisherState = 'Key rejected'; this.notify(); return; }
-        if (response.status === 409) throw new Error('Another analyzer is active. Stop it, wait six seconds, and reconnect.');
+        if (response.status === 401) {
+          this.publishing = false; this.token = ''; this.rejectedSessions++;
+          this.publisherState = 'Reauthorizing local session';
+          this.localAuthorizationState = this.rejectedSessions <= 5 ? 'Server session changed; reconnecting automatically…' : 'Local session rejected. Retry local connection.';
+          if (this.rejectedSessions <= 5) this.authRetry = setTimeout(() => {
+            this.authRetry = null; void this.requestLocalAuthorization();
+          }, 1_000);
+          this.notify(); return;
+        }
+        if (response.status === 409) {
+          this.nextPublishAt = performance.now() + 6_000;
+          this.publisherState = 'Waiting for another owner tab to finish'; this.notify(); return;
+        }
         throw new Error(`Relay rejected snapshot (${response.status})`);
       }
       if (!this.active || !this.publishing) return;
       this.lastPublishAt = performance.now(); this.publishedSignature = signature;
+      this.publishFailures = 0; this.rejectedSessions = 0; this.nextPublishAt = 0;
       this.publisherState = 'Publishing occupancy metadata'; this.error = null;
     } catch (error) {
       if (this.active && this.publishing) {
         this.lastPublishAt = performance.now(); this.publishedSignature = signature;
+        this.nextPublishAt = performance.now() + Math.min(30_000, 2_000 * 2 ** Math.min(this.publishFailures++, 4));
         this.publisherState = 'Relay unavailable'; this.error = error instanceof Error ? error.message : 'Relay unavailable';
       }
     } finally { clearTimeout(timeout); if (this.publishRequest === controller) this.publishRequest = null; this.notify(); }

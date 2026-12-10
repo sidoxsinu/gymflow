@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { OwnerViewProps } from '../../shared/views.js';
+import type { OwnerNavSection, OwnerViewProps } from '../../shared/views.js';
 import { computeOwnerSummary, formatHeaderDate } from './format.js';
 import {
   CalendarIcon,
@@ -28,11 +28,15 @@ import {
 } from './owner/OwnerSections.js';
 import './ui.css';
 
-type OwnerNavSection = 'dashboard' | 'cameras' | 'equipment' | 'analytics' | 'settings';
-
 /** Presentational owner console matching approved desktop design & frozen OwnerViewProps. */
 export function OwnerView(props: OwnerViewProps) {
-  const [section, setSection] = useState<OwnerNavSection>('dashboard');
+  const [internalSection, setInternalSection] = useState<OwnerNavSection>('dashboard');
+  const section = props.activeSection ?? internalSection;
+  const setSection = (next: OwnerNavSection) => {
+    setInternalSection(next);
+    props.onSectionChange?.(next);
+  };
+  const [confirmReset, setConfirmReset] = useState(false);
   const summary = computeOwnerSummary({
     machines: props.machines,
     cameras: props.cameras,
@@ -56,6 +60,10 @@ export function OwnerView(props: OwnerViewProps) {
   const openSetup = () => { setSection('cameras'); props.onAddCamera(); };
   const editZones = (id: string) => { setSection('cameras'); props.onEditZones(id); };
   const selectEquipment = (id: string) => { setSection('cameras'); props.onSelectEquipment(id); };
+  const jumpToSetupCard = (targetId: string) => {
+    setSection('settings');
+    requestAnimationFrame(() => document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
 
   return (
     <div className="gf-owner">
@@ -115,6 +123,8 @@ export function OwnerView(props: OwnerViewProps) {
           </div>
 
           <div className="gf-owner-actions">
+            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => jumpToSetupCard('gf-gym-management')}>Manage gym</button>
+            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => jumpToSetupCard('gf-member-connect')}>Connect iPhone</button>
             <button
               type="button"
               className="gf-btn gf-btn--primary"
@@ -126,11 +136,16 @@ export function OwnerView(props: OwnerViewProps) {
             <button
               type="button"
               className="gf-btn gf-btn--secondary"
-              onClick={props.onReset}
+              onClick={() => setConfirmReset(true)}
             >
               <RefreshIcon size={16} />
               <span>Reset</span>
             </button>
+            {confirmReset && <div role="group" aria-label="Confirm demo reset" className="gf-card-actions">
+              <span role="status">Stop cameras and reset equipment, zones and session metrics?</span>
+              <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setConfirmReset(false); props.onReset(); }}>Confirm reset</button>
+              <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setConfirmReset(false)}>Cancel</button>
+            </div>}
           </div>
         </header>
 
@@ -300,7 +315,7 @@ export function OwnerView(props: OwnerViewProps) {
             </>
           )}
 
-          {(section === 'cameras' || section === 'settings') && (
+          {section === 'cameras' && (
             <div className="gf-owner-stack">
               <ZoneCoverageCard
                 machines={props.machines}
@@ -333,6 +348,7 @@ export function OwnerView(props: OwnerViewProps) {
 
           {section === 'analytics' && (
             <div className="gf-owner-stack">
+              <AlertsCard summary={summary} onAddCamera={openSetup} onEditZones={editZones} onSelectEquipment={selectEquipment} />
               <AnalyticsCard
                 machines={props.machines}
                 utilization={props.utilization}
@@ -346,8 +362,13 @@ export function OwnerView(props: OwnerViewProps) {
             </div>
           )}
 
+          {(section === 'dashboard' || section === 'analytics') && props.advice}
           {props.setup !== null && (
-            <section className="gf-card gf-setup-card" aria-label="Analyzer setup">
+            <section
+              className="gf-card gf-setup-card"
+              aria-label="Analyzer setup"
+              hidden={section === 'equipment' || section === 'analytics'}
+            >
               {props.setup}
             </section>
           )}

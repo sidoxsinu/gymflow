@@ -46,7 +46,7 @@ P0 = must work tonight; P1 = only after P0 passes; P2 = future.
 | FR-09 | P0 | Owner view | Camera cards, health, machine status, confidence/source explanation, count of unique physical machines, event log. |
 | FR-10 | P0 | Member view | Create/select a curated workout, specify time budget, show next exercise and remaining order. |
 | FR-11 | P0 | Adaptive routing | Recompute on meaningful state change or completion; preserve locks/prerequisites, rest and in-progress exercise; explain changes. |
-| FR-12 | P0 | Persistence | Store equipment/zone/workout configuration locally, versioned; reset demo; never persist raw video/credentials. |
+| FR-12 | P0 | Persistence | Store equipment/zone/workout configuration locally, versioned; reset demo; never persist credentials or automatically retain camera footage. Explicitly consented fallback clips remain local and outside Git. |
 | FR-13 | P0 | Source transparency | Distinct LIVE / RECORDED / MANUAL / SIMULATED labels; mark mixed-source results. |
 | FR-14 | P0 | Measured utilization | Aggregate known observed occupied/available time; expose unknown duration and sample coverage; no fake analytics. |
 | FR-15 | P1 | Scenario comparison | Deterministic synthetic comparison of fixed order vs dynamic routing, same input workload/occupancy schedule, actual computed metrics. |
@@ -59,8 +59,11 @@ P0 = must work tonight; P1 = only after P0 passes; P2 = future.
 | FR-22 | P0 | Owner insights | Per-machine observed usage, coverage, busiest machine and manual blind-spot update; no fabricated data. |
 | FR-23 | P1 | Home mode | Choose inventory, space and minutes; use the same constraint-based router, offer curated substitutions only with confirmation. |
 | FR-24 | P0 | Connection recovery | Phone clearly shows stale/disconnected data, disables live recommendations, reconnects and fetches current snapshot without losing workout progress. |
+| FR-25 | P0 | Frictionless demo setup | One-command startup, automatic same-origin loopback owner authorization, automatic relay recovery, saved mappings/camera choices/plans, local QR and exact member LAN URL. No registration or repeated key entry. |
 
 ## 5. Status model
+
+**Demo operation clarification:** use existing reliable libraries, internet resources, APIs, cloud services or useful AI where they add meaningful capability with less complexity; no unexpected paid usage. Keep the working local camera pipeline and approved UI. Pre-cache current assets for resilience, without making offline operation a blanket product restriction. Never weaken LAN write authorization or remove recording consent. Record actual workflow evidence; passing unit tests alone is insufficient.
 
 Equipment states: AVAILABLE, OCCUPIED (includes possible between-set use), UNKNOWN. Stale, obstructed, unreliable or conflicting camera evidence produces UNKNOWN; conflict remains visible as an explanation. This Manus audit rule supersedes the earlier occupied-wins conflict rule. A short hold preserves OCCUPIED only while evidence remains reliable and non-conflicting; it is not proof that a person is resting. Manual status is explicit, expires and is auditable. No-coverage cannot silently become AVAILABLE. A confirmed staff override can provide a temporary report but is not a camera observation and cannot erase reliable contradictory evidence.
 
@@ -95,3 +98,6 @@ Targets for demo (not measured): at least 3 machines, 2 camera inputs or one liv
 
 ## v3 amendments — approved design and execution
 The supplied `design/member-approved.webp` and `design/owner-approved.webp` are the approved visual references; follow 17 for layout, tokens and sample-data restrictions. Primary device is a real iPhone Safari member app, not a camera. Owner analysis and owner UI share a Mac web application. Default rerouting updates recommendations live and commits a new pending sequence only on Apply Change; optional user-enabled auto-apply is P1. Never reorder in-progress/completed or locked/prerequisite-incompatible exercises. The dashboard may not infer active member counts or actual wait-time savings from overlapping camera views; show unique equipment counts, observed utilization and coverage instead. If no anonymous member routing telemetry is implemented, omit the owner reroute count. Home mode stays P1. Follow 15–18 for agent roles, Git workflow and shared boundaries. These requirements take precedence over conflicting earlier suggestions.
+
+### MVP-first owner and member journey (user override, 10 December 2026)
+One gym per local server: create/edit gym identity, persistent unique joining QR/link, short member fitness profile, owner membership management, equipment CRUD and canonical multi-camera mapping. Generate a useful workout from goals, experience, time and equipment; use a validated curated fallback when optional API credentials are unavailable. Track actual sets/repetitions or timed intervals, completed workout history and Home substitutions. Live occupancy drives automatic suggestions; applying a change preserves active/completed work and constraints. Optional vision assistance uses an explicitly approved still, never continuous footage, and requires owner confirmation/correction before equipment mapping. Useful external services are allowed; no unnecessary migration or unexpected paid usage. Product flow takes priority over extra infrastructure.

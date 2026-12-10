@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import type { FitnessProfile } from './gym.js';
 import type { MachineStatus, PublicMachine, Snapshot } from './api.js';
-import type { CameraHealth, EquipmentEvent, ObservedUtilization, PlanInput, RerouteProposal, SourceMode, WorkoutPlan, WorkoutTemplate } from './domain.js';
+import type { CameraHealth, EquipmentEvent, HomeEquipment, HomeSpace, ObservedUtilization, PlanInput, RerouteProposal, SourceMode, WorkoutPlan, WorkoutTemplate } from './domain.js';
 
 export type ConnectionState = 'live' | 'stale' | 'offline';
 export interface CameraViewModel {
@@ -8,7 +9,11 @@ export interface CameraViewModel {
   zoneIds: string[]; lastFrameAgeMs: number | null; inferenceFps: number | null;
   error: string | null; preview: ReactNode;
 }
+export type OwnerNavSection = 'dashboard' | 'cameras' | 'equipment' | 'analytics' | 'settings';
 export interface OwnerViewProps {
+  advice?: ReactNode;
+  activeSection?: OwnerNavSection;
+  onSectionChange?: (section: OwnerNavSection) => void;
   gymName: string; mode: Snapshot['mode']; connection: ConnectionState;
   machines: PublicMachine[]; cameras: CameraViewModel[];
   utilization: ObservedUtilization[]; events: EquipmentEvent[];
@@ -19,6 +24,18 @@ export interface OwnerViewProps {
   onReset: () => void;
 }
 export interface MemberViewProps {
+  onRankAlternatives?: () => void;
+  alternativeAdvice?: { busy: boolean; message: string | null; ids: string[] };
+  profile?: FitnessProfile; profileSlot?: ReactNode; preferredMode?: 'gym' | 'home';
+  history?: WorkoutPlan[];
+  onLogSet?: (exerciseId: string, reps: number) => void;
+  onLogInterval?: (exerciseId: string) => void;
+  onPreviewBudgetChange?: (durationBudgetSec: number) => void;
+  aiGeneration?: { enabled: boolean; busy: boolean; message: string | null };
+  onGenerateAiPlan?: (input: PlanInput) => void;
+  homeAlternatives?: { exerciseId: string; alternativeId: string; name: string; reason: string }[];
+  onSubstitute?: (exerciseId: string, alternativeId: string, planRevision: number) => void;
+  homeSetup?: { inventory: HomeEquipment[]; space: HomeSpace };
   gymName: string; connection: ConnectionState; mode: Snapshot['mode'];
   machines: PublicMachine[]; plan: WorkoutPlan | null; templates: WorkoutTemplate[];
   recommendation: RerouteProposal | null; error: string | null; nowMs: number;

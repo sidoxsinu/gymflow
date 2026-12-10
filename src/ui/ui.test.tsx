@@ -308,4 +308,11 @@ describe('MemberView rendering and contract compliance', () => {
     expect(html).toContain('That recommendation changed.');
     expect(html).toContain('Reroute suggested: Do Cable Row next');
   });
+
+  it('omits duplicate Live mode text in ConnectionPill when both connection and mode are live', () => {
+    const html = renderToStaticMarkup(<OwnerView {...baseOwnerProps({ connection: 'live', mode: 'live' })} />);
+    expect(html).not.toContain('>Live</span><span class="gf-conn-mode">Live</span>');
+    const recordedHtml = renderToStaticMarkup(<OwnerView {...baseOwnerProps({ connection: 'live', mode: 'recorded' })} />);
+    expect(recordedHtml).toContain('Recorded');
+  });
 });

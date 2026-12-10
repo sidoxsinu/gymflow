@@ -44,6 +44,6 @@ export function useOwnerController(input: { snapshot: Snapshot | null; connectio
     onAddCamera: () => showSetup(), onRemoveCamera: (id) => session.stopCamera(id), onEditZones: showSetup,
     onSelectEquipment: (id) => { session.selectedEquipmentId = id; showSetup(); },
     onManualReport: (id, status) => session.report(id, status),
-    onReset: () => { if (window.confirm('Reset local camera mappings and session observations?')) session.reset(); },
+    onReset: () => session.reset(),
   };
 }

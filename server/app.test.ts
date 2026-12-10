@@ -51,6 +51,24 @@ async function eventReader(base: string) {
   };
 }
 describe('actual HTTP and SSE plumbing', () => {
+  it('automatically authorizes a same-origin loopback owner while rejecting cross-site and LAN-host attempts', async () => {
+    const { base } = await start();
+    const session = (headers: Record<string, string>) => fetch(`${base}/api/local/session`, { method: 'POST', headers });
+    expect((await fetch(`${base}/api/local/session`)).status).toBe(404);
+    expect((await session({})).status).toBe(403);
+    expect((await session({ Origin: base })).status).toBe(403);
+    expect((await session({ Origin: 'http://evil.example', 'X-GymFlow-Local': '1' })).status).toBe(403);
+    expect((await session({ Host: '192.168.1.5:8791', Origin: 'http://192.168.1.5:8791', 'X-GymFlow-Local': '1' })).status).toBe(403);
+    expect((await session({ Origin: base, 'X-GymFlow-Local': '1', 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403);
+    const response = await session({ Origin: base, 'X-GymFlow-Local': '1' });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.has('access-control-allow-origin')).toBe(false);
+    expect(await response.json()).toMatchObject({ token, memberUrls: expect.any(Array) });
+    expect((await fetch(`${base}/api/local/member-qr.svg?url=https://evil.example`)).status).toBe(400);
+    expect((await post(base, payload(), '')).status).toBe(401);
+    expect(JSON.stringify(await (await fetch(`${base}/api/snapshot`)).json())).not.toContain(token);
+  });
   it('rejects unauthorized, malformed, oversized and private writes', async () => {
     const { base } = await start();
     expect((await post(base, payload(), '')).status).toBe(401);
