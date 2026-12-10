@@ -152,12 +152,19 @@ export function createApp(options: AppOptions) {
     const url = req.query.url;
     const bases = publicMemberUrls(req.socket.localPort ?? 8787, req);
     const currentGym = gym.gym();
-    const origin = resolvePublicOrigin(req) ?? (req.headers.host ? `http://${req.headers.host}` : '');
-    const cameraPairUrl = currentGym && origin ? `${origin}/camera?gym=${encodeURIComponent(currentGym.id)}&pair=${encodeURIComponent(deriveCameraPairToken(currentGym.id, options.token))}` : '';
+    const pairToken = currentGym ? deriveCameraPairToken(currentGym.id, options.token) : '';
+    const pairOrigins = [
+      ...bases.map((base) => new URL(base).origin),
+      ...(resolvePublicOrigin(req) ? [resolvePublicOrigin(req)!] : []),
+      ...(req.headers.host ? [`http://${req.headers.host}`] : []),
+    ];
+    const cameraPairUrls = currentGym
+      ? [...new Set(pairOrigins)].map((orig) => `${orig}/camera?gym=${encodeURIComponent(currentGym.id)}&pair=${encodeURIComponent(pairToken)}`)
+      : [];
     const allowed = [
       ...bases,
       ...bases.map((base) => `${base}?join=${currentGym?.joinCode ?? ''}`),
-      ...(cameraPairUrl ? [cameraPairUrl] : []),
+      ...cameraPairUrls,
     ];
     if (typeof url !== 'string' || !allowed.includes(url)) { res.sendStatus(400); return; }
     const qr = qrcode(0, 'M'); qr.addData(url); qr.make();

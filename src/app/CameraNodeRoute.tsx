@@ -215,18 +215,18 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
             <CameraIcon size={20} />
           </div>
 
-          <div className="gf-form-row" style={{ marginTop: 12 }}>
-            <label>
-              Monitored station
-              <select value={selectedMachineId} onChange={(e) => setSelectedMachineId(e.target.value)}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginTop: 14 }}>
+            <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 500 }}>
+              <span>Monitored station</span>
+              <select className="gf-input" value={selectedMachineId} onChange={(e) => setSelectedMachineId(e.target.value)}>
                 {machines.map((m) => (
                   <option key={m.id} value={m.id}>{m.name} ({m.id})</option>
                 ))}
               </select>
             </label>
-            <label>
-              Camera lens
-              <select value={facingMode} onChange={(e) => setFacingMode(e.target.value as 'environment' | 'user')}>
+            <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 500 }}>
+              <span>Camera lens</span>
+              <select className="gf-input" value={facingMode} onChange={(e) => setFacingMode(e.target.value as 'environment' | 'user')}>
                 <option value="environment">Rear camera</option>
                 <option value="user">Front camera</option>
               </select>
