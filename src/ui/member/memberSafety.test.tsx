@@ -106,5 +106,9 @@ describe('member integration action safety', () => {
     const workout = workoutMarkup(resting, { ...proposal(), oldRemainingOrder: ['row', 'leg'], newRemainingOrder: ['row', 'leg'], reason: 'Rest for 45 more seconds' }, 5000);
     expect(workout).toContain('Recovery rest: 42s remaining');
     expect(workout).not.toContain('Waiting on equipment or rest');
+    const resettable = renderToStaticMarkup(<MemberWorkoutTab plan={resting} machines={[machine({ source: 'manual' })]}
+      connection="live" recommendation={null} nowMs={5000}
+      onApplyReroute={noop} onStart={noop} onComplete={noop} onLock={noop} onClearPlan={noop} onOpenPlan={noop} />);
+    expect(resettable).toContain('End / reset workout');
   });
 });

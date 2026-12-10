@@ -33,6 +33,22 @@ it('creates a persistent gym, joins a member, updates their profile and restrict
     const persisted = JSON.parse(readFileSync(file, 'utf8'));
     expect(persisted.gym.joinCode).toBe(created.gym.joinCode);
     expect(persisted.members[0].active).toBe(false);
+
+    // Owner config & workout history endpoints + unauthorized rejection
+    expect((await fetch(`${base}/api/owner/config`, { headers: self })).status).toBe(403);
+    const configPayload = { version: 1, gymName: 'Flow Studio', equipment: [{ id: 'M1', name: 'Bench press', category: 'strength' }], cameras: [], zones: [] };
+    expect((await fetch(`${base}/api/owner/config`, { method: 'PUT', headers: owner, body: JSON.stringify(configPayload) })).status).toBe(200);
+    const readCfg = await (await fetch(`${base}/api/owner/config`, { headers: owner })).json();
+    expect(readCfg.config.equipment[0].name).toBe('Bench press');
+
+    await fetch(`${base}/api/members/${joined.member.id}`, { method: 'PATCH', headers: owner, body: JSON.stringify({ active: true }) });
+    const plan = { version: 1, id: 'w-1', name: 'Full body', mode: 'gym', revision: 1, durationBudgetSec: 900, startedAtMs: 1000,
+      exercises: [{ id: 'e1', name: 'Bench press', originalIndex: 0, eligibleEquipmentIds: ['M1'], durationSec: 180, sets: 3, reps: 10, restSec: 30, prerequisites: [], locked: false, state: 'completed', startedAtMs: 1000, completedAtMs: 2000, approvedAlternativeIds: [] }] };
+    expect((await fetch(`${base}/api/workouts`, { method: 'POST', headers: self, body: JSON.stringify(plan) })).status).toBe(201);
+    const loadedWorkouts = await (await fetch(`${base}/api/workouts`, { headers: self })).json();
+    expect(loadedWorkouts.workouts).toHaveLength(1);
+    const integrations = await (await fetch(`${base}/api/integrations`)).json();
+    expect(integrations.exerciseDb.provider).toBe('wger+curated');
   } finally {
     runtime.close(); server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve()));
     rmSync(directory, { recursive: true });

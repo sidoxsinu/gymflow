@@ -18,12 +18,20 @@ export function personalizedTemplates(profile: FitnessProfile, machines: PublicM
     id, name, originalIndex: 0, eligibleEquipmentIds: equipment, durationSec: 120, sets, reps, restSec,
     prerequisites: [], locked: false, state: 'pending', approvedAlternativeIds: [],
   });
-  const choices: { pattern: RegExp; id: string; name: string }[] = [
-    { pattern: /bench|chest press/i, id: 'press', name: 'Chest press' },
-    { pattern: /row/i, id: 'row', name: 'Seated row' },
+  const choices: { pattern: RegExp; id: string; name: string; timed?: boolean; alt?: string[] }[] = [
+    { pattern: /incline/i, id: 'incline', name: 'Incline chest press', alt: ['wall-pushup'] },
+    { pattern: /bench|chest press/i, id: 'press', name: 'Chest press', alt: ['wall-pushup'] },
+    { pattern: /cable.*fly|chest fly/i, id: 'fly', name: 'Cable chest fly', alt: ['wall-pushup'] },
+    { pattern: /row(?!ing)/i, id: 'row', name: 'Seated row' },
     { pattern: /lat.*pull|pull.*down/i, id: 'pulldown', name: 'Lat pulldown' },
-    { pattern: /treadmill/i, id: 'treadmill', name: 'Treadmill walk' },
-    { pattern: /leg press/i, id: 'legs', name: 'Leg press' },
+    { pattern: /squat.*rack|barbell.*squat/i, id: 'squat-rack', name: 'Squat rack squat', alt: ['standing-squat'] },
+    { pattern: /leg press/i, id: 'legs', name: 'Leg press', alt: ['standing-squat'] },
+    { pattern: /leg extension/i, id: 'leg-ext', name: 'Leg extension', alt: ['standing-squat'] },
+    { pattern: /leg curl/i, id: 'leg-curl', name: 'Leg curl' },
+    { pattern: /shoulder|overhead/i, id: 'shoulder', name: 'Shoulder press' },
+    { pattern: /treadmill/i, id: 'treadmill', name: 'Treadmill walk', timed: true },
+    { pattern: /bike|cycle/i, id: 'bike', name: 'Stationary bike', timed: true },
+    { pattern: /rowing machine|rower/i, id: 'rower', name: 'Rowing machine', timed: true },
     { pattern: /dumbbell/i, id: 'dumbbells', name: 'Dumbbell row' },
   ];
   const matchingMachines = [...machines].sort((a, b) => Number(profile.preferredEquipmentIds.includes(b.id)) - Number(profile.preferredEquipmentIds.includes(a.id)) || a.id.localeCompare(b.id));
@@ -34,9 +42,8 @@ export function personalizedTemplates(profile: FitnessProfile, machines: PublicM
       const existing = gym.find((exercise) => exercise.name === choice.name);
       if (existing) { existing.eligibleEquipmentIds.push(machine.id); continue; }
       const exercise = make(machine.id, choice.name, [machine.id]);
-      if (choice.id === 'press') exercise.approvedAlternativeIds = ['wall-pushup'];
-      if (choice.id === 'legs') exercise.approvedAlternativeIds = ['standing-squat'];
-      gym.push(choice.id === 'treadmill' ? { ...exercise, sets: 1, reps: undefined, durationSec: 300, restSec: 30 } : exercise);
+      if (choice.alt) exercise.approvedAlternativeIds = choice.alt;
+      gym.push(choice.timed ? { ...exercise, sets: 1, reps: undefined, durationSec: 300, restSec: 30 } : exercise);
     }
   }
   if (profile.goal === 'mobility') {

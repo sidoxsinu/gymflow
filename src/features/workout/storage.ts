@@ -4,7 +4,7 @@ import type { WorkoutPlan } from '../../../shared/domain.js';
 export const GYM_PLAN_STORAGE_KEY = 'gymflow.member.gym.v1';
 export const HOME_PLAN_STORAGE_KEY = 'gymflow.member.home.v1';
 const ACTIVE_MODE_STORAGE_KEY = 'gymflow.member.active-mode.v1';
-export interface PlanStorage { getItem(key: string): string | null; setItem(key: string, value: string): void }
+export interface PlanStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem?(key: string): void }
 export interface RestoredPlan { plan: WorkoutPlan | null; error: string | null }
 
 export function readPlan(storage: PlanStorage | null, nowMs: number): RestoredPlan {
@@ -46,6 +46,15 @@ export function savePlan(storage: PlanStorage | null, plan: WorkoutPlan): string
     return null;
   }
   catch { return 'Workout is active, but progress could not be saved on this device. Keep this page open.'; }
+}
+
+export function clearPlanStorage(storage: PlanStorage | null) {
+  if (!storage?.removeItem) return;
+  try {
+    storage.removeItem(GYM_PLAN_STORAGE_KEY);
+    storage.removeItem(HOME_PLAN_STORAGE_KEY);
+    storage.removeItem(ACTIVE_MODE_STORAGE_KEY);
+  } catch { /* Ignore storage restrictions. */ }
 }
 
 export function browserPlanStorage(): PlanStorage | null {

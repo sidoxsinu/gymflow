@@ -19,6 +19,7 @@ import { elapsedWorkoutSeconds } from './workoutTiming.js';
 import { manualSourceLabel } from './equipmentSource.js';
 import { homeExerciseBlock } from '../../features/home/home.js';
 import type { HomeSetup } from '../../features/home/home.js';
+import { getExerciseDetails } from '../../features/workout/exerciseCatalog.js';
 
 function resolveExerciseStatus(
   exercise: Exercise,
@@ -65,6 +66,7 @@ export function MemberWorkoutTab({
   onStart,
   onComplete,
   onLock,
+  onClearPlan,
   onOpenPlan,
 }: {
   plan: WorkoutPlan | null;
@@ -83,9 +85,11 @@ export function MemberWorkoutTab({
   onStart: (exerciseId: string) => void;
   onComplete: (exerciseId: string) => void;
   onLock: (exerciseId: string, locked: boolean) => void;
+  onClearPlan?: () => void;
   onOpenPlan: () => void;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [confirmEnd, setConfirmEnd] = useState(false);
 
   if (!plan) {
     return (
@@ -261,6 +265,7 @@ export function MemberWorkoutTab({
           const isCurrent = exercise.state === 'in-progress';
           const isFirstPending = firstPending?.id === exercise.id && !inProgress;
           const isExpanded = expandedId === exercise.id;
+          const details = getExerciseDetails(exercise.name);
           const resolved = resolveExerciseStatus(exercise, machines, connection, plan.mode === 'home', homeSetup);
           const prereqsMet = exercise.prerequisites.every((pid) =>
             plan.exercises.some((c) => c.id === pid && c.state === 'completed'),
@@ -309,6 +314,7 @@ export function MemberWorkoutTab({
                     <span className="gf-exercise-meta gf-num">
                       {exercise.reps !== undefined ? `${exercise.sets} sets × ${exercise.reps} reps` : `${exercise.sets} timed interval`} · ~
                       {Math.max(1, Math.round(exercise.durationSec / 60))} min
+                      {details?.primaryMuscles.length ? ` · ${details.primaryMuscles.join(', ')}` : ''}
                     </span>
                     {manualSourceLabel(resolved.source) && (
                       <span className="gf-machine-meta">{manualSourceLabel(resolved.source)}</span>
@@ -396,6 +402,18 @@ export function MemberWorkoutTab({
                 {isExpanded && (
                   <div className="gf-exercise-details">
                     <p>{resolved.reason}</p>
+                    {details && (
+                      <>
+                        <p className="gf-machine-meta">
+                          Target: {details.primaryMuscles.join(', ')}
+                          {details.secondaryMuscles.length ? ` · Secondary: ${details.secondaryMuscles.join(', ')}` : ''}
+                          {` · ${details.source === 'wger' ? 'wger.de' : 'Curated guide'}`}
+                        </p>
+                        {details.cues.map((cue, idx) => (
+                          <p key={idx} className="gf-machine-meta">• {cue}</p>
+                        ))}
+                      </>
+                    )}
                     <p className="gf-machine-meta gf-num">
                       {plan.mode === 'home' ? 'Home requirements' : 'Equipment IDs'}:{' '}
                       {plan.mode === 'home' ? `${exercise.homeRequirements?.join(', ') || 'None'} · ${exercise.minimumSpace ?? 'standing'} space` : exercise.eligibleEquipmentIds.length > 0
@@ -446,6 +464,22 @@ export function MemberWorkoutTab({
           );
         })}
       </ol>
+
+      {onClearPlan && completedCount < totalCount && (
+        <section className="gf-m-card" aria-label="Manage active workout">
+          {confirmEnd ? (
+            <div className="gf-row-actions" role="group" aria-label="Confirm ending workout">
+              <span className="gf-m-subtitle">Discard this unfinished workout and start fresh?</span>
+              <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => { setConfirmEnd(false); onClearPlan(); }}>Confirm reset</button>
+              <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setConfirmEnd(false)}>Keep workout</button>
+            </div>
+          ) : (
+            <div className="gf-row-actions">
+              <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setConfirmEnd(true)}>End / reset workout</button>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

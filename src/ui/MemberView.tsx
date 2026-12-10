@@ -125,6 +125,7 @@ export function MemberView(props: MemberViewProps) {
               onStart={props.onStart}
               onComplete={props.onComplete}
               onLock={props.onLock}
+              onClearPlan={props.onClearPlan}
               onOpenPlan={() => setTab('plan')}
             />
           )}
@@ -143,6 +144,7 @@ export function MemberView(props: MemberViewProps) {
               onGenerateAiPlan={props.onGenerateAiPlan}
               onPreviewBudgetChange={props.onPreviewBudgetChange}
               onCreatePlan={props.onCreatePlan}
+              onClearPlan={props.onClearPlan}
               onPlanCreated={() => setTab('workout')}
             />
           )}

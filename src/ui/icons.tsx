@@ -305,6 +305,65 @@ export function EquipmentGlyph({ name, size = 20 }: { name: string; size?: numbe
       </Icon>
     );
   }
+  if (lower.includes('treadmill') || lower.includes('walk') || lower.includes('march') || lower.includes('step')) {
+    return (
+      <Icon size={size}>
+        <path d="M4 18h14l2-2" />
+        <path d="M16 16l2-8h2" />
+        <circle cx="11" cy="7" r="1.5" />
+        <path d="M9 14l2-4 2 2 2 2" />
+      </Icon>
+    );
+  }
+  if (lower.includes('bike') || lower.includes('cycle')) {
+    return (
+      <Icon size={size}>
+        <circle cx="6.5" cy="16.5" r="3" />
+        <circle cx="17.5" cy="16.5" r="3" />
+        <path d="M9.5 16.5l3-6h3.5" />
+        <path d="M11 8h3" />
+      </Icon>
+    );
+  }
+  if (lower.includes('squat') || lower.includes('rack')) {
+    return (
+      <Icon size={size}>
+        <path d="M6 5v14" />
+        <path d="M18 5v14" />
+        <path d="M4 8.5h16" />
+        <path d="M9 19h6" />
+      </Icon>
+    );
+  }
+  if (lower.includes('shoulder') || lower.includes('overhead')) {
+    return (
+      <Icon size={size}>
+        <circle cx="12" cy="8.5" r="2" />
+        <path d="M7 5.5h10" />
+        <path d="M8.5 12v7" />
+        <path d="M15.5 12v7" />
+        <path d="M8.5 12h7" />
+      </Icon>
+    );
+  }
+  if (lower.includes('bridge') || lower.includes('mat') || lower.includes('hinge')) {
+    return (
+      <Icon size={size}>
+        <path d="M3 18h18" />
+        <path d="M6 16l5-5 4 2 3 3" />
+      </Icon>
+    );
+  }
+  if (lower.includes('band')) {
+    return (
+      <Icon size={size}>
+        <path d="M4 12c3-3 13-3 16 0" />
+        <path d="M4 12c3 3 13 3 16 0" />
+        <circle cx="4" cy="12" r="1.2" />
+        <circle cx="20" cy="12" r="1.2" />
+      </Icon>
+    );
+  }
   if (lower.includes('leg')) {
     return (
       <Icon size={size}>

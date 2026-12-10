@@ -5,7 +5,11 @@ import type { WorkoutPlan } from '../../../shared/domain.js';
 import type { PlanResult } from './planner.js';
 
 export function applyAiSelection(candidate: WorkoutPlan, response: unknown): PlanResult {
-  const parsed = z.strictObject({ exerciseIds: z.array(idSchema).min(1).max(20), provider: z.literal('OpenAI') }).safeParse(response);
+  const parsed = z.strictObject({
+    exerciseIds: z.array(idSchema).min(1).max(20),
+    rationale: z.string().trim().max(240).optional(),
+    provider: z.literal('OpenAI'),
+  }).safeParse(response);
   if (!parsed.success || candidate.startedAtMs !== undefined || candidate.exercises.some((exercise) => exercise.state !== 'pending' || exercise.locked)) {
     return { ok: false, error: 'AI selection must use a new, unlocked curated plan.' };
   }

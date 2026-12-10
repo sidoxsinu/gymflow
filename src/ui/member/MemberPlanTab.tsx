@@ -36,6 +36,7 @@ export function MemberPlanTab({
   mode,
   homeSetup,
   onCreatePlan,
+  onClearPlan,
   aiGeneration,
   onGenerateAiPlan,
   onPreviewBudgetChange,
@@ -50,6 +51,7 @@ export function MemberPlanTab({
   mode: string;
   homeSetup?: HomeSetup;
   onCreatePlan: (input: PlanInput) => void;
+  onClearPlan?: () => void;
   aiGeneration?: MemberViewProps['aiGeneration'];
   onGenerateAiPlan?: MemberViewProps['onGenerateAiPlan'];
   onPreviewBudgetChange?: (durationBudgetSec: number) => void;
@@ -150,9 +152,18 @@ export function MemberPlanTab({
       {hasIncompleteActivePlan && !updatingHome && (
         <div className="gf-warning-banner" role="status">
           <AlertIcon size={16} />
-          <span>
-            An active workout is in progress. Complete it before replacing your current plan.
-          </span>
+          <div>
+            <span>
+              An active workout is in progress. Complete it before replacing your current plan.
+            </span>
+            {onClearPlan && (
+              <div style={{ marginTop: 8 }}>
+                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={onClearPlan}>
+                  Reset active workout
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

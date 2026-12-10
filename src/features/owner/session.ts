@@ -1,6 +1,6 @@
 import { analyzerSnapshotSchema, PUBLISH_INTERVAL_MS, publicMachineSchema } from '../../../shared/api.js';
 import type { Mode, PublicMachine } from '../../../shared/api.js';
-import type { EquipmentConfig, EquipmentEvent, ManualReport, Observation, ObservedUtilization, Zone } from '../../../shared/domain.js';
+import type { EquipmentConfig, EquipmentEvent, ManualReport, Observation, ObservedUtilization, Rect, Zone } from '../../../shared/domain.js';
 import { cameraError, enumerateCameras, openCamera } from '../cameras/media.js';
 import type { CameraRuntime } from '../cameras/media.js';
 import { readCameraBindings, saveCameraBindings } from '../cameras/bindings.js';
@@ -192,6 +192,7 @@ export class OwnerSession {
       this.memberUrls = [...new Set(urls)]; this.authAttempts = 0;
       this.localAuthorizationState = 'Authorized on this Mac';
       this.connect(body.token);
+      void this.hydrateRemoteConfig();
       void this.restoreSavedCameras();
     } catch {
       if (!this.active || generation !== this.generation || this.manuallyDisconnected) return;
@@ -204,6 +205,23 @@ export class OwnerSession {
       clearTimeout(timeout); if (this.localRequest === controller) this.localRequest = null;
       this.notify();
     }
+  }
+  private async hydrateRemoteConfig() {
+    if (!isLocalOwner() || !this.active) return;
+    try {
+      const hasSaved = typeof localStorage !== 'undefined' && Boolean(localStorage.getItem('gymflow.config.v1'));
+      if (hasSaved) return;
+      const response = await fetch('/api/owner/config', { headers: { 'X-GymFlow-Local': '1' }, cache: 'no-store' });
+      if (!response.ok || !this.active) return;
+      const body = await response.json() as { config?: unknown };
+      if (body.config) {
+        const validated = normalizeConfig(body.config);
+        this.config = validated;
+        try { saveConfig(validated, localStorage); } catch { /* Ignore storage quota/blocks. */ }
+        this.tick();
+        this.notify();
+      }
+    } catch { /* Local config stays authoritative offline. */ }
   }
   private persistCameraBindings() {
     try { saveCameraBindings(this.cameraBindings, localStorage); }
@@ -356,6 +374,13 @@ export class OwnerSession {
     this.tick();
     try { saveConfig(validated, localStorage); this.storageWarning = null; }
     catch { this.storageWarning = 'Configuration updated in memory only; local storage is unavailable. Keep this tab open or retry saving.'; }
+    if (isLocalOwner()) {
+      void fetch('/api/owner/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-GymFlow-Local': '1' },
+        body: JSON.stringify(validated),
+      }).catch(() => { /* Local persistence remains authoritative offline. */ });
+    }
     this.notify();
   }
   saveZone(zone: Zone) {
@@ -364,8 +389,9 @@ export class OwnerSession {
     }
     this.updateConfig({ ...this.config, zones: [...this.config.zones.filter((item) => item.id !== zone.id), zone] });
   }
-  confirmEquipmentSetup(input: { cameraId: string; name: string; category: string; equipmentId?: string }): boolean {
-    if (!this.config.cameras.some((camera) => camera.id === input.cameraId)) {
+  confirmEquipmentSetup(input: { cameraId: string; name: string; category: string; location?: string; equipmentId?: string; suggestedZone?: Rect }): boolean {
+    const hasCamera = this.config.cameras.some((camera) => camera.id === input.cameraId);
+    if (input.cameraId && !hasCamera) {
       this.error = 'Select a configured camera before mapping equipment.'; this.notify(); return false;
     }
     let equipmentId = input.equipmentId;
@@ -374,12 +400,19 @@ export class OwnerSession {
     }
     if (!equipmentId) {
       equipmentId = `M-${crypto.randomUUID()}`;
-      this.updateConfig({ ...this.config, equipment: [...this.config.equipment,
-        { id: equipmentId, name: input.name.trim(), category: input.category }] });
+      const nextZones = hasCamera && input.suggestedZone
+        ? [...this.config.zones, { id: `Z-${crypto.randomUUID()}`, cameraId: input.cameraId, equipmentId, rect: input.suggestedZone, enabled: false }]
+        : this.config.zones;
+      this.updateConfig({
+        ...this.config,
+        equipment: [...this.config.equipment, { id: equipmentId, name: input.name.trim(), category: input.category, ...(input.location?.trim() ? { location: input.location.trim() } : {}) }],
+        zones: nextZones,
+      });
       if (!this.config.equipment.some((equipment) => equipment.id === equipmentId)) return false;
     }
     // Recognition never writes occupancy or enables a guessed rectangle. The owner maps usage explicitly.
-    this.selectedCameraId = input.cameraId; this.selectedEquipmentId = equipmentId; this.setupOpen = true;
+    if (hasCamera) this.selectedCameraId = input.cameraId;
+    this.selectedEquipmentId = equipmentId; this.setupOpen = true;
     this.notify(); return true;
   }
   setMode(mode: Mode) {

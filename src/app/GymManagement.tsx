@@ -9,6 +9,7 @@ export function GymManagement({ gym, onSave }: { gym: Gym | null; onSave: (gym: 
   const [message, setMessage] = useState('');
   const [members, setMembers] = useState<GymMember[]>([]);
   const [busy, setBusy] = useState(false);
+  const [integrations, setIntegrations] = useState<{ supabase?: { configured: boolean; connected: boolean; urlHost: string | null }; openai?: { visionEnabled: boolean; workoutEnabled: boolean }; exerciseDb?: { provider: string } } | null>(null);
   useEffect(() => {
     let active = true;
     async function refresh() {
@@ -17,6 +18,10 @@ export function GymManagement({ gym, onSave }: { gym: Gym | null; onSave: (gym: 
         if (active) setMembers(memberSchema.array().parse(data.members));
       } catch { /* Member list retries while the local server reconnects. */ }
     }
+    void fetch('/api/integrations', { cache: 'no-store' })
+      .then(async (res) => (res.ok ? res.json() : null))
+      .then((data) => { if (active && data) setIntegrations(data as typeof integrations); })
+      .catch(() => {});
     void refresh(); const timer = setInterval(() => { void refresh(); }, 5000);
     return () => { active = false; clearInterval(timer); };
   }, []);
@@ -36,6 +41,11 @@ export function GymManagement({ gym, onSave }: { gym: Gym | null; onSave: (gym: 
       <button className="gf-btn gf-btn--primary" disabled={busy}>{busy ? 'Saving…' : gym ? 'Save gym' : 'Create gym'}</button>
     </form>}
     {message && <p role="status">{message}</p>}
+    {integrations && <p className="gf-hint" style={{ marginTop: 10 }}>
+      {integrations.supabase?.connected ? `Cloud database: Supabase connected (${integrations.supabase.urlHost})` : integrations.supabase?.configured ? `Cloud database: Supabase offline fallback (${integrations.supabase.urlHost})` : 'Cloud database: Local storage mode (set SUPABASE_URL & SUPABASE_SERVICE_ROLE_KEY in .env to sync)'}
+      {integrations.openai?.visionEnabled || integrations.openai?.workoutEnabled ? ' · AI: OpenAI ready' : ''}
+      {integrations.exerciseDb?.provider ? ` · Exercises: ${integrations.exerciseDb.provider}` : ''}
+    </p>}
     {gym && <details className="gf-gym-members"><summary>Members <span>{members.filter((member) => member.active).length} active</span></summary>
       <p>Members appear here after joining. Profiles are stored on this Mac; workout logs stay on each member’s device.</p>
       {members.length === 0 ? <p>No members yet. Share your joining QR below.</p> : members.map((member) => <div className="gf-member-row" key={member.id}>
