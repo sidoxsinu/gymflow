@@ -12,7 +12,6 @@ import { ownerHeaders } from '../../app/gym-client.js';
 function fields(event: FormEvent<HTMLFormElement>) { event.preventDefault(); return new FormData(event.currentTarget); }
 export function OwnerSetup({ session }: { session: OwnerSession }) {
   const [token, setToken] = useState('');
-  const [passcode, setPasscode] = useState('');
   const [slot, setSlot] = useState('');
   const [device, setDevice] = useState('');
   const [name, setName] = useState('');
@@ -21,34 +20,39 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
   const [cameraPair, setCameraPair] = useState<{ pairUrl: string; qrSvgUrl: string } | null>(null);
   const selected = session.selectedCameraId;
   function setSelection(id: string) { session.selectedCameraId = id || null; session.notify(); }
+  const cameraReady = session.config.cameras.length > 0;
+  const equipmentReady = session.config.equipment.length > 0;
+  const zonesReady = session.config.zones.length > 0;
+  const inviteReady = session.memberUrls.length > 0 && session.config.gymName !== 'Your gym';
   return <div className="gf-owner-setup">
     <MemberPairing urls={session.memberUrls} />
-    <div className="gf-setup-heading"><h2>Camera setup</h2><button type="button" onClick={() => { session.setupOpen = !session.setupOpen; session.notify(); }}>{session.setupOpen ? 'Hide settings' : 'Camera settings'}</button></div>
-    <p className="gf-hint">{session.modelState} · {session.publisherState}</p>
+    <section className="gf-guided-setup" aria-labelledby="gf-guided-setup-title">
+      <div className="gf-setup-heading"><div><span className="gf-eyebrow">GET STARTED</span><h2 id="gf-guided-setup-title">Bring your gym online</h2><p className="gf-hint">Four quick steps turn a camera into live, trustworthy equipment availability.</p></div><span className="gf-setup-status" role="status">{session.cameras.size > 0 && session.publishing ? 'Monitoring' : session.publishing ? 'Ready to monitor' : 'Not monitoring'}</span></div>
+      <div className="gf-guided-steps">
+        <button type="button" className={`gf-guided-step ${cameraReady ? 'is-done' : 'is-current'}`} onClick={() => { session.setupOpen = true; session.notify(); void session.startLiveCamera(); }}><span className="gf-guided-number">{cameraReady ? '✓' : '1'}</span><span><strong>Connect a camera</strong><small>{cameraReady ? `${session.config.cameras.length} source${session.config.cameras.length === 1 ? '' : 's'} connected` : 'Use this device camera or pair another browser'}</small></span></button>
+        <button type="button" className={`gf-guided-step ${equipmentReady ? 'is-done' : 'is-current'}`} onClick={() => { session.setupOpen = true; session.notify(); }}><span className="gf-guided-number">{equipmentReady ? '✓' : '2'}</span><span><strong>Identify equipment</strong><small>{equipmentReady ? `${session.config.equipment.length} canonical station${session.config.equipment.length === 1 ? '' : 's'}` : 'Confirm stations from a camera still or add them manually'}</small></span></button>
+        <button type="button" className={`gf-guided-step ${zonesReady ? 'is-done' : 'is-current'}`} onClick={() => { session.setupOpen = true; if (session.config.cameras[0]) session.selectedCameraId = session.config.cameras[0].id; session.notify(); }}><span className="gf-guided-number">{zonesReady ? '✓' : '3'}</span><span><strong>Map zones</strong><small>{zonesReady ? `${session.config.zones.length} calibrated zone${zonesReady && session.config.zones.length === 1 ? '' : 's'}` : 'Draw over each station so occupancy stays accurate'}</small></span></button>
+        <button type="button" className={`gf-guided-step ${inviteReady ? 'is-done' : 'is-current'}`} onClick={() => { session.setupOpen = true; session.notify(); }}><span className="gf-guided-number">{inviteReady ? '✓' : '4'}</span><span><strong>Invite members</strong><small>{inviteReady ? 'QR and share link ready' : 'Share the gym QR when monitoring is ready'}</small></span></button>
+      </div>
+      <div className="gf-guided-actions"><button type="button" className="gf-btn gf-btn--primary" onClick={() => { session.setupOpen = !session.setupOpen; session.notify(); }}>{session.setupOpen ? 'Hide setup tools' : 'Open setup tools'}</button><span className="gf-hint">{session.modelState} · {session.publisherState}</span></div>
+    </section>
     {!session.publishing && !session.authRequired && <p role="status">{session.localAuthorizationState} <button type="button" onClick={() => { void session.authorizeLocal(); }}>Reconnect locally</button></p>}
-    {session.authRequired && !session.authorized && <form className="gf-form-row" onSubmit={(event) => {
-      event.preventDefault();
-      void session.unlockWithPasscode(passcode).then((ok) => { if (ok) setPasscode(''); });
-    }}>
-      <label>Owner passcode (required to save gym edits &amp; publish live camera)
-        <input type="password" autoComplete="off" value={passcode} onChange={(event) => setPasscode(event.target.value)} placeholder="Enter owner passcode" />
-      </label>
-      <button type="submit">Unlock Owner Admin</button>
-      {session.passcodeError && <p role="alert">{session.passcodeError}</p>}
-    </form>}
+    {session.authRequired && !session.authorized && <p role="alert">Sign in to your owner account to save camera changes and publish live availability. <button type="button" onClick={() => window.location.reload()}>Sign in again</button></p>}
     {session.cameras.size === 0 && <div className="gf-form-row"><button type="button" disabled={session.busy} onClick={() => { void session.startLiveCamera(); }}>Start camera</button></div>}
     {session.setupOpen && <>
       <p className="gf-hint">Live video stays in this browser; only station availability is shared. Optional AI setup analyzes a single still you explicitly approve.</p>
       {(session.error || localError || session.storageWarning) && <p role="alert">{localError ?? session.error ?? session.storageWarning}</p>}
-      <details><summary>Sync &amp; troubleshooting</summary><p>Live sync connects automatically for your gym. Manual key entry is only needed as a fallback.</p><form onSubmit={(event) => { event.preventDefault(); session.connect(token); setToken(''); }} className="gf-form-row">
-        <label>Sync key<input aria-label="Sync key" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} placeholder="Optional fallback sync key" /></label>
-        <button type="submit">Connect sync</button>
+      <details><summary>Advanced diagnostics</summary><p>Live synchronization reconnects automatically. Manual relay credentials are intentionally hidden from normal setup.</p><form onSubmit={(event) => { event.preventDefault(); session.connect(token); setToken(''); }} className="gf-form-row">
+        <label>Developer relay key<input aria-label="Developer relay key" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} placeholder="Only for local development" /></label>
+        <button type="submit">Connect advanced relay</button>
         {session.publishing && <button type="button" onClick={() => session.disconnect()}>Pause sync</button>}
       </form></details>
-      <label>Evidence mode<select value={session.mode} onChange={(event) => session.setMode(event.target.value as Mode)}>
-        <option value="live">LIVE — recorded feeds excluded</option><option value="recorded">RECORDED — live feeds excluded</option><option value="mixed-demo">MIXED DEMO — non-contemporaneous sources</option>
-      </select></label>
-      {session.mode === 'mixed-demo' && <p role="status">MIXED DEMO: live and prerecorded views are not simultaneous. This mode demonstrates ID merging, not live effectiveness.</p>}
+      <details className="gf-advanced-tools"><summary>Advanced source controls</summary>
+        <label>Evidence mode<select value={session.mode} onChange={(event) => session.setMode(event.target.value as Mode)}>
+          <option value="live">LIVE — recorded feeds excluded</option><option value="recorded">RECORDED — live feeds excluded</option><option value="mixed-demo">MIXED DEMO — non-contemporaneous sources</option>
+        </select></label>
+        {session.mode === 'mixed-demo' && <p role="status">MIXED DEMO: live and prerecorded views are not simultaneous. This mode demonstrates ID merging, not live effectiveness.</p>}
+      </details>
       <fieldset><legend>Camera sources</legend>
         <div className="gf-form-row"><button type="button" disabled={session.busy} onClick={() => { void session.refreshDevices(); }}>Refresh camera list</button>
           <button type="button" onClick={() => { void session.ensureDetector(); }}>Load / retry person detector</button></div>
@@ -111,12 +115,12 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
       </fieldset>
       <fieldset><legend>Zone mapping</legend>
         <div className="gf-form-row"><label>Camera to map<select value={selected ?? ''} onChange={(event) => setSelection(event.target.value)}><option value="">Select camera</option>{session.config.cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name}</option>)}</select></label>
-          <label>Canonical equipment for drawing<select value={session.selectedEquipmentId ?? ''} onChange={(event) => { session.selectedEquipmentId = event.target.value || null; session.notify(); }}><option value="">Select equipment</option>{session.config.equipment.map((equipment) => <option key={equipment.id} value={equipment.id}>{equipment.name} · {equipment.id}</option>)}</select></label></div>
+          <label>Equipment for drawing<select value={session.selectedEquipmentId ?? ''} onChange={(event) => { session.selectedEquipmentId = event.target.value || null; session.notify(); }}><option value="">Select equipment</option>{session.config.equipment.map((equipment) => <option key={equipment.id} value={equipment.id}>{equipment.name}</option>)}</select></label></div>
         <p className="gf-hint">Draw directly over the selected camera preview. Use the same equipment ID across distinct camera views. Zones should cover actual use, not corridors. Flag obstruction instead of treating it as empty.</p>
         {session.config.zones.filter((zone) => zone.cameraId === selected).map((zone) => <ZoneRow key={`${zone.id}-${JSON.stringify(zone.rect)}`} zone={zone} session={session} />)}
         {selected && session.selectedEquipmentId && <button type="button" onClick={() => session.saveZone({ id: `Z-${crypto.randomUUID()}`, cameraId: selected, equipmentId: session.selectedEquipmentId!, rect: { x: 0.1, y: 0.1, w: 0.3, h: 0.5 }, enabled: true })}>Add rectangle using numeric fields</button>}
       </fieldset>
-      <InlineConfirm label="Reset local demo configuration" consequence="Stop all sources and replace equipment, zones and session metrics with the demo registry?" onConfirm={() => session.reset()} />
+      <details className="gf-advanced-tools"><summary>Advanced diagnostics</summary><p className="gf-hint">Internal identifiers and relay credentials stay out of the normal owner workflow. Use this only when troubleshooting a local installation.</p><InlineConfirm label="Clear local workspace" consequence="Stop all sources and clear this device's equipment, zones and session metrics?" onConfirm={() => session.reset()} /></details>
     </>}
   </div>;
 }
@@ -132,7 +136,7 @@ function EquipmentRow({ equipment, session }: { equipment: Equipment; session: O
   return <form className="gf-equipment-edit" onSubmit={(event) => {
     const data = fields(event);
     session.updateConfig({ ...session.config, equipment: session.config.equipment.map((item) => item.id === equipment.id ? { ...item, name: String(data.get('name')).trim(), location: String(data.get('location')).trim() } : item) });
-  }}><span className="gf-hint">{equipment.id}</span><div className="gf-form-row">
+  }}><div className="gf-form-row">
     <label>Name<input name="name" defaultValue={equipment.name} required maxLength={120} /></label><label>Location<input name="location" defaultValue={equipment.location ?? ''} maxLength={120} /></label>
     <button type="submit">Save</button><InlineConfirm label="Remove" consequence={`Remove ${equipment.name} and all its linked camera zones?`} onConfirm={() => {
       session.updateConfig({ ...session.config, equipment: session.config.equipment.filter((item) => item.id !== equipment.id), zones: session.config.zones.filter((zone) => zone.equipmentId !== equipment.id) });

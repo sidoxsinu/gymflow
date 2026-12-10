@@ -46,6 +46,7 @@ export function GymManagement({ gym, onSave, onAuthorized }: { gym: Gym | null; 
         const nextGym = gymSchema.parse(data.gym);
         if (typeof data.ownerToken === 'string') setSavedOwnerGym(nextGym.id, data.ownerToken);
         onSave(nextGym);
+        window.dispatchEvent(new CustomEvent('gymflow:gym-updated', { detail: nextGym.name }));
         onAuthorized?.();
         setEditing(false);
         setCreatingNew(false);

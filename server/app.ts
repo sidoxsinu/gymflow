@@ -93,7 +93,7 @@ export function createApp(options: AppOptions) {
       },
       exerciseDb: { provider: 'wger+curated' },
       hostedDemo: hosted,
-      ownerAuthRequired: hosted && Boolean(process.env.OWNER_PASSCODE?.trim()),
+      ownerAuthRequired: hosted,
     });
   });
   let persistedEventCount = 0;
@@ -107,7 +107,7 @@ export function createApp(options: AppOptions) {
       for (const event of fresh) void supabase.recordEquipmentEvent(currentGym.id, event);
     }
   }) : () => {};
-  // Local machine possession or hosted owner passcode is the owner boundary. Members never receive the analyzer key.
+  // Local machine possession or a signed hosted owner session is the owner boundary. Members never receive the analyzer key.
   // Exact Host/Origin + a non-simple header block DNS rebinding and cross-site browser requests.
   app.post('/api/local/session', express.json({ limit: '4kb' }), async (req, res) => {
     if (req.get('X-GymFlow-Local') !== '1') { res.sendStatus(403); return; }
@@ -118,6 +118,13 @@ export function createApp(options: AppOptions) {
     }
     if (!hosted || !isSameOriginHostedRequest(req, true)) { res.sendStatus(403); return; }
     await gym.ensureReady();
+    const account = await gym.ownerFromRequest(req);
+    if (account) {
+      const requestedGymId = req.get('X-Gym-Id');
+      if (requestedGymId && account.gymId && requestedGymId !== account.gymId) { res.sendStatus(403); return; }
+      res.json({ token: options.token, memberUrls: urls, authRequired: true, authorized: true });
+      return;
+    }
     const requestedGymId = req.get('X-Gym-Id') || gym.gym()?.id;
     const ownerTokenHeader = req.get('X-Owner-Token');
     const expectedPasscode = (process.env.OWNER_PASSCODE ?? '').trim();
@@ -132,7 +139,7 @@ export function createApp(options: AppOptions) {
       res.status(429).json({ error: `Too many passcode attempts. Try again in ${limit.retryAfterSec}s.`, authRequired: true, authorized: false });
       return;
     }
-    res.status(401).json({ error: 'Create your gym or enter your owner passcode to publish live camera availability.', authRequired: true, authorized: false });
+    res.status(401).json({ error: 'Sign in or create an owner account to publish live camera availability.', authRequired: true, authorized: false });
   });
   app.get('/api/local/member-urls', (req, res) => {
     const requireOrigin = Boolean(req.headers.origin);

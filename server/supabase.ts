@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { EquipmentConfig, EquipmentEvent, WorkoutPlan } from '../shared/domain.js';
 import type { Snapshot } from '../shared/api.js';
 import type { FitnessProfile, Gym } from '../shared/gym.js';
+import type { OwnerAccount } from './owner-auth.js';
 
 export interface StoredMemberRow {
   id: string;
@@ -30,6 +31,9 @@ export interface SupabaseBridge {
   loadEquipmentEvents(gymId: string, limit?: number): Promise<EquipmentEvent[]>;
   saveRelaySnapshot(gymId: string, snapshot: Snapshot): Promise<void>;
   loadRelaySnapshot(gymId: string): Promise<Snapshot | null>;
+  loadOwnerByEmail(email: string): Promise<OwnerAccount | null>;
+  loadOwnerById(id: string): Promise<OwnerAccount | null>;
+  upsertOwner(owner: OwnerAccount): Promise<void>;
 }
 
 /** Optional server-side Supabase Postgres bridge. Never exposes server credentials to clients. */
@@ -206,7 +210,7 @@ export function createSupabaseBridge(options: {
         const { data: gymRow } = await active.from('gyms').select('name').eq('id', gymId).maybeSingle();
         return {
           version: 1,
-          gymName: (gymRow as { name?: string } | null)?.name ?? 'GymFlow Demo Gym',
+          gymName: (gymRow as { name?: string } | null)?.name ?? '',
           equipment: Array.isArray(row.equipment) ? row.equipment : [],
           cameras: Array.isArray(row.cameras) ? row.cameras : [],
           zones: Array.isArray(row.zones) ? row.zones : [],
@@ -352,6 +356,36 @@ export function createSupabaseBridge(options: {
       } catch {
         return null;
       }
+    },
+    async loadOwnerByEmail(email) {
+      const active = await ensureClient();
+      if (!active) return null;
+      try {
+        const { data, error } = await active.from('gym_owners').select('*').eq('email', email).maybeSingle();
+        if (error || !data) return null;
+        const row = data as { id: string; email: string; display_name: string; password_hash: string; gym_id: string | null; created_at: string };
+        return { id: row.id, email: row.email, displayName: row.display_name, passwordHash: row.password_hash,
+          gymId: row.gym_id, createdAt: Date.parse(row.created_at) || Date.now() };
+      } catch { return null; }
+    },
+    async loadOwnerById(id) {
+      const active = await ensureClient();
+      if (!active) return null;
+      try {
+        const { data, error } = await active.from('gym_owners').select('*').eq('id', id).maybeSingle();
+        if (error || !data) return null;
+        const row = data as { id: string; email: string; display_name: string; password_hash: string; gym_id: string | null; created_at: string };
+        return { id: row.id, email: row.email, displayName: row.display_name, passwordHash: row.password_hash,
+          gymId: row.gym_id, createdAt: Date.parse(row.created_at) || Date.now() };
+      } catch { return null; }
+    },
+    async upsertOwner(owner) {
+      const active = await ensureClient();
+      if (!active) return;
+      try {
+        await active.from('gym_owners').upsert({ id: owner.id, email: owner.email, display_name: owner.displayName,
+          password_hash: owner.passwordHash, gym_id: owner.gymId, created_at: new Date(owner.createdAt).toISOString() });
+      } catch { /* Local fallback remains available during a transient outage. */ }
     },
   };
 }

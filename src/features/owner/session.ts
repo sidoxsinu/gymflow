@@ -40,7 +40,9 @@ export class OwnerSession {
   passcodeError: string | null = null;
   selectedCameraId: string | null = null;
   selectedEquipmentId: string | null = null;
-  setupOpen = true;
+  // Keep the dashboard focused on the guided checklist. Detailed controls open
+  // only when the owner chooses a setup action.
+  setupOpen = false;
   busy = false;
   private listeners = new Set<() => void>();
   private observations = new Map<string, Observation>();
@@ -102,6 +104,12 @@ export class OwnerSession {
     void this.requestLocalAuthorization();
     void this.restoreSavedCameras(true);
   };
+  private readonly gymUpdated = (event: Event) => {
+    const name = (event as CustomEvent<unknown>).detail;
+    if (typeof name !== 'string' || !name.trim()) return;
+    this.config = { ...this.config, gymName: name.trim() };
+    this.notify();
+  };
 
   constructor() {
     let loaded;
@@ -120,6 +128,7 @@ export class OwnerSession {
     this.timer = setInterval(() => this.tick(), 250);
     navigator.mediaDevices?.addEventListener?.('devicechange', this.deviceChange);
     globalThis.addEventListener?.('online', this.resumeLocalOwner);
+    globalThis.addEventListener?.('gymflow:gym-updated', this.gymUpdated);
     if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', this.resumeLocalOwner);
     this.scheduleInference();
     void this.startLocalOwner();
@@ -135,6 +144,7 @@ export class OwnerSession {
     this.restoreEpoch++; this.cameraEpoch++;
     navigator.mediaDevices?.removeEventListener?.('devicechange', this.deviceChange);
     globalThis.removeEventListener?.('online', this.resumeLocalOwner);
+    globalThis.removeEventListener?.('gymflow:gym-updated', this.gymUpdated);
     if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', this.resumeLocalOwner);
     this.publishRequest?.abort();
     for (const camera of this.cameras.values()) camera.stop();
@@ -336,8 +346,8 @@ export class OwnerSession {
     return this.loading;
   }
   async addCamera(slotId: string, name: string, input: { deviceId: string } | { file: File }) {
-    if (!isLocalOwner()) {
-      this.error = 'Open the owner console on localhost or HTTPS to capture camera footage.'; this.notify(); return;
+    if (!isAuthorizedOriginCandidate() || (!isLocalOwner() && !this.authorized)) {
+      this.error = 'Sign in to the owner workspace before starting a camera.'; this.notify(); return;
     }
     if (!this.ownsLock) { this.error = 'The owner is running in another tab. Close that tab before starting cameras here.'; this.notify(); return; }
     if (this.busy) return;

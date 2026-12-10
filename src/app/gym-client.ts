@@ -12,6 +12,17 @@ export const localHeaders = { 'Content-Type': 'application/json', 'X-GymFlow-Loc
 const ownerPasscodeKey = 'gymflow.owner.passcode.v1';
 const ownerGymIdKey = 'gymflow.owner.gymId.v1';
 const ownerTokenKey = 'gymflow.owner.token.v1';
+const ownerSessionKey = 'gymflow.owner.session.v1';
+
+export function getOwnerSession(): string {
+  try { return localStorage.getItem(ownerSessionKey) ?? ''; } catch { return ''; }
+}
+export function setOwnerSession(token: string) {
+  try {
+    if (token) localStorage.setItem(ownerSessionKey, token);
+    else localStorage.removeItem(ownerSessionKey);
+  } catch { /* Ignore storage errors. */ }
+}
 
 export function getOwnerPasscode(): string {
   try { return sessionStorage.getItem(ownerPasscodeKey) ?? ''; } catch { return ''; }
@@ -48,6 +59,7 @@ export function ownerHeaders(jsonContent = true): Record<string, string> {
     'X-GymFlow-Local': '1',
     ...(passcode ? { 'X-Owner-Passcode': passcode } : {}),
     ...(saved ? { 'X-Gym-Id': saved.gymId, 'X-Owner-Token': saved.ownerToken } : {}),
+    ...(getOwnerSession() ? { Authorization: `Bearer ${getOwnerSession()}` } : {}),
   };
 }
 
@@ -66,7 +78,7 @@ export function useGym(preferSavedOwner = false) {
           : savedOwner
             ? `/gym?id=${encodeURIComponent(savedOwner.gymId)}`
             : '/gym';
-        const data = await gymRequest(query);
+        const data = await gymRequest(query, savedOwner ? { headers: ownerHeaders(false) } : {});
         const next = data.gym === null ? null : gymSchema.parse(data.gym);
         if (active) { setGym(next); setError(null); setLoaded(true); }
       } catch { if (active) { setError('Reconnecting to your gym…'); setLoaded(true); } }

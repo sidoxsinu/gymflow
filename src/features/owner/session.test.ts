@@ -2,12 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OwnerSession } from './session.js';
 import type { Observation } from '../../../shared/domain.js';
 import type { MachineMemory } from '../occupancy/engine.js';
+import { demoConfig } from '../equipment/config.js';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 describe('owner source recovery safety', () => {
   it('confirms equipment using canonical IDs without inventing zones or availability', () => {
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
     const session = new OwnerSession();
+    session.updateConfig(demoConfig());
     session.config.cameras = [{ id: 'C1', name: 'Front', mode: 'live' }, { id: 'C2', name: 'Side', mode: 'live' }];
     expect(session.confirmEquipmentSetup({ cameraId: 'C1', equipmentId: 'M001', name: 'Ignored AI label', category: 'strength' })).toBe(true);
     expect(session.config.equipment).toHaveLength(4); expect(session.selectedEquipmentId).toBe('M001');
@@ -28,7 +30,7 @@ describe('owner source recovery safety', () => {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('Synthetic blocked storage'); } });
     try {
       const session = new OwnerSession();
-      expect(session.config.equipment).toHaveLength(4); expect(session.error).toContain('memory');
+      expect(session.config.equipment).toHaveLength(0); expect(session.error).toContain('memory');
     } finally {
       if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
       else Reflect.deleteProperty(globalThis, 'localStorage');
@@ -39,6 +41,7 @@ describe('owner source recovery safety', () => {
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
     vi.spyOn(performance, 'now').mockReturnValue(4_000);
     const session = new OwnerSession();
+    session.updateConfig(demoConfig());
     const observation: Observation = { zoneId: 'Z1', cameraId: 'C1', equipmentId: 'M001', observedAtMs: 4_000, mode: 'live', evidence: 'present', reason: 'Synthetic frame' };
     const memory: MachineMemory = { status: 'occupied', candidate: 'occupied', candidateSince: 0, sinceMs: 3_000 };
     const memories = new Map([['M001', memory], ['M002', memory]]);
@@ -60,6 +63,7 @@ describe('owner source recovery safety', () => {
   it('adds equipment without a location, clears an existing location, and keeps working config on invalid names', () => {
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
     const session = new OwnerSession();
+    session.updateConfig(demoConfig());
     session.updateConfig({ ...session.config, equipment: [...session.config.equipment, { id: 'M5', name: 'New machine', category: 'strength', location: '' }] });
     expect(session.config.equipment.find((item) => item.id === 'M5')).toEqual({ id: 'M5', name: 'New machine', category: 'strength' });
     session.updateConfig({ ...session.config, equipment: session.config.equipment.map((item) => item.id === 'M001' ? { ...item, location: '' } : item) });
@@ -73,6 +77,7 @@ describe('owner source recovery safety', () => {
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
     vi.spyOn(performance, 'now').mockReturnValue(4_000);
     const session = new OwnerSession();
+    session.updateConfig(demoConfig());
     const observation: Observation = { zoneId: 'Z1', cameraId: 'C1', equipmentId: 'M001', observedAtMs: 4_000, mode: 'live', evidence: 'present', reason: 'Synthetic frame' };
     const memories = new Map([['M001', { status: 'occupied', candidate: 'occupied', candidateSince: 0, sinceMs: 3_000 } satisfies MachineMemory]]);
     const observations = new Map([['Z1', observation]]);
