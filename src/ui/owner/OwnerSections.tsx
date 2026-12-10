@@ -19,7 +19,6 @@ import {
   DumbbellIcon,
   EquipmentGlyph,
   LayersIcon,
-  PlusIcon,
   SlidersIcon,
   SwapIcon,
   TrashIcon,
@@ -42,13 +41,11 @@ function sourceLabel(source: PublicMachine['source']) {
 export function CameraGridCard({
   cameras,
   compact = false,
-  onAddCamera,
   onEditZones,
   onRemoveCamera,
 }: {
   cameras: CameraViewModel[];
   compact?: boolean;
-  onAddCamera: () => void;
   onEditZones: (cameraId: string) => void;
   onRemoveCamera: (cameraId: string) => void;
 }) {
@@ -99,10 +96,6 @@ export function CameraGridCard({
               ))}
             </div>
           )}
-          <button type="button" className="gf-btn gf-btn--secondary" onClick={onAddCamera}>
-            <PlusIcon size={16} />
-            <span>Add Camera</span>
-          </button>
         </div>
       </div>
 
@@ -112,10 +105,7 @@ export function CameraGridCard({
             <CameraIcon size={24} />
             <p className="gf-empty-title">No cameras yet</p>
             <p className="gf-empty-desc">Add a camera to get started.</p>
-            <button type="button" className="gf-btn gf-btn--primary" onClick={onAddCamera}>
-              <PlusIcon size={16} />
-              <span>Add camera</span>
-            </button>
+            <p className="gf-empty-desc">Use Add Camera above to connect a view.</p>
           </div>
         )
       ) : (

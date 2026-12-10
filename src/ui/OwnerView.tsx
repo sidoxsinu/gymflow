@@ -298,7 +298,6 @@ export function OwnerView(props: OwnerViewProps) {
                 <CameraGridCard
                   cameras={props.cameras}
                   compact={compactCameras}
-                  onAddCamera={openSetup}
                   onEditZones={editZones}
                   onRemoveCamera={props.onRemoveCamera}
                 />

@@ -23,10 +23,10 @@ export function GymManagement({ gym, onSave, onAuthorized }: { gym: Gym | null; 
   }, []);
   const savedOwner = getSavedOwnerGym();
   return <section className="gf-gym-panel" id="gf-gym-management" aria-label="Gym management">
-    <div className="gf-gym-title"><div><span className="gf-eyebrow">YOUR GYM</span><h2>{gym?.name ?? 'Create your gym'}</h2><p>{gym?.location || 'Set up once. Share one QR code. Start moving.'}</p></div>
+    <div className="gf-gym-title"><div><span className="gf-eyebrow">YOUR GYM</span><h2>{gym?.name ?? 'Create your gym'}</h2><p>{gym?.location || 'Share one QR code with members.'}</p></div>
       <div className="gf-row-actions">
         {gym && <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setCreatingNew(false); setEditing(!editing); }}>{editing ? 'Cancel editing' : 'Edit gym'}</button>}
-        <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setEditing(false); setCreatingNew(!creatingNew); }}>{creatingNew ? 'Cancel' : 'Create new gym'}</button>
+        {gym && <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setEditing(false); setCreatingNew(!creatingNew); }}>{creatingNew ? 'Cancel' : 'Create new gym'}</button>}
       </div></div>
     {(!gym || editing || creatingNew) && <form className="gf-gym-form" onSubmit={(event) => {
       event.preventDefault(); const form = new FormData(event.currentTarget);

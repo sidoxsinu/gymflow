@@ -5,7 +5,7 @@ export function MemberPairing({ urls }: { urls: string[] }) {
   const [selected, setSelected] = useState('');
   const [message, setMessage] = useState('');
   const [fallbackUrls, setFallbackUrls] = useState<string[]>([]);
-  const { gym } = useGym();
+  const { gym } = useGym(true);
   useEffect(() => {
     if (urls.length > 0) return;
     let active = true;
@@ -25,7 +25,7 @@ export function MemberPairing({ urls }: { urls: string[] }) {
         <p><a href={url} target="_blank" rel="noreferrer">{url}</a></p>
         <button type="button" onClick={() => { void navigator.clipboard.writeText(url).then(() => setMessage('Link copied.')).catch(() => setMessage('Copy the link above.')); }}>Copy link</button>
         <p role="status">{message}</p>
-      </> : <p role="status">QR coming soon.</p>}
+      </> : <p role="status">Set up your gym first.</p>}
     </div>
     {url && <img width="176" height="176" src={`/api/local/member-qr.svg?url=${encodeURIComponent(url)}`} alt="Scan to join GymFlow" />}
   </section>;

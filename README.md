@@ -61,6 +61,8 @@ npm run demo
 
 This installs dependencies if needed, initializes `.env`, builds client & server bundles, caches the COCO-SSD model assets, and starts the server (`http://localhost:8787/owner` by default, or configured `PORT`).
 
+For the shortest judge walkthrough, open `/owner`, create the gym, choose **Camera + equipment**, then open **Invite members** and scan the generated QR from a phone. See [`handoff/GF-08.md`](handoff/GF-08.md) for the final acceptance record.
+
 ### Environment Variables (`.env.example`)
 
 - `PORT` — HTTP server port (defaults to `8787`)
