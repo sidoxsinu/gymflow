@@ -74,6 +74,10 @@ export function createApp(options: AppOptions) {
     if (!isLocalOwnerRequest(req) || req.get('X-GymFlow-Local') !== '1') { res.sendStatus(403); return; }
     res.json({ token: options.token, memberUrls: memberUrls(req.socket.localPort ?? 8787) });
   });
+  app.get('/api/local/member-urls', (req, res) => {
+    if (!isLocalOwnerRequest(req, Boolean(req.headers.origin))) { res.sendStatus(403); return; }
+    res.json({ memberUrls: memberUrls(req.socket.localPort ?? 8787) });
+  });
   app.get('/api/local/member-qr.svg', (req, res) => {
     if (!isLocalOwnerRequest(req, false)) { res.sendStatus(403); return; }
     const url = req.query.url;
