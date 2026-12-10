@@ -1,0 +1,21 @@
+.gf-owner-setup { color: var(--text, #232323); font-size: 14px; }
+.gf-setup-heading { display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.gf-owner-setup fieldset { min-width: 0; border: 1px solid var(--border, #e7e7e7); border-radius: 12px; padding: 16px; margin-block: 20px; }
+.gf-owner-setup legend { font-weight: 600; padding-inline: 6px; }
+.gf-form-row { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-block: 12px; }
+.gf-owner-setup label { display: grid; gap: 5px; font-weight: 500; }
+.gf-owner-setup input:not([type=checkbox]), .gf-owner-setup select { min-height: 44px; min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid #b5b5b5; border-radius: 8px; font: inherit; color: #232323; background: #fff; }
+.gf-owner-setup input[type=number] { width: 78px; }
+.gf-owner-setup input[type=checkbox] { width: 20px; height: 20px; }
+.gf-owner-setup button { min-height: 44px; border: 1px solid #d1d1d1; border-radius: 10px; padding: 10px 14px; font: inherit; background: #f5f5f5; color: #232323; cursor: pointer; }
+.gf-owner-setup button[type=submit] { background: #d4f19b; border-color: #d4f19b; color: #283a12; }
+.gf-owner-setup button:disabled { opacity: .5; cursor: not-allowed; }
+.gf-owner-setup :focus-visible { outline: 3px solid #283a12; outline-offset: 3px; }
+.gf-hint { font-size: 13px; line-height: 1.5; color: #555; }
+.gf-equipment-edit, .gf-zone-edit, .gf-source-controls { padding-block: 12px; border-top: 1px solid #e7e7e7; }
+.gf-source-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.gf-source-controls p { flex-basis: 100%; }
+.gf-video-wrap { border-radius: 12px; overflow: hidden; min-height: 100px; background: #181818; }
+.gf-source-label { position: absolute; top: 10px; right: 10px; padding: 4px 8px; background: #fff; color: #232323; border-radius: 6px; font-size: 12px; font-weight: 600; }
+.gf-camera-surface { width: 100%; }
+@media (max-width: 430px) { .gf-form-row > label { width: 100%; } .gf-owner-setup fieldset { padding: 12px; } }
