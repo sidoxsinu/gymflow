@@ -11,6 +11,7 @@ GymFlow connects live camera-based equipment occupancy detection with adaptive m
 - **Demo Gym Direct Join Link (`GymFlow Demo Studio`):** [https://gymflow-fgox.onrender.com/workout?join=2409449d165393e1b3025906](https://gymflow-fgox.onrender.com/workout?join=2409449d165393e1b3025906)
 - **Home Workout Mode:** [https://gymflow-fgox.onrender.com/home](https://gymflow-fgox.onrender.com/home)
 - **Searchable Exercise Library:** [https://gymflow-fgox.onrender.com/exercises](https://gymflow-fgox.onrender.com/exercises)
+- **Remote Camera Node (QR-paired):** [https://gymflow-fgox.onrender.com/camera](https://gymflow-fgox.onrender.com/camera)
 - **Public GitHub Repository:** [https://github.com/sidoxsinu/gymflow](https://github.com/sidoxsinu/gymflow)
 
 > **Hosting note:** The live deployment runs on Render's Free tier (`node dist/server/index.js`). After 15 minutes of inactivity, the first request may take ~30–50 seconds to wake.
@@ -24,9 +25,10 @@ GymFlow connects live camera-based equipment occupancy detection with adaptive m
 ## Key Features
 
 - **Gym Owner Console (`/owner`):**
+  - Guided 4-step **Quick Setup** checklist (`Gym -> Equipment -> Camera & Zones -> Share Member QR`).
   - Create and manage gyms (`POST /api/gyms`, `PUT /api/gym`) with per-gym owner authentication tokens and optional passcode protection.
   - Add, edit, categorize, search, filter, and remove equipment (`GET/PUT /api/owner/config`) persisted in Supabase Postgres.
-  - Browser-based **COCO-SSD** person detection (`@tensorflow/tfjs` + `@tensorflow-models/coco-ssd`) over HTTPS webcam or consented local video recordings, with interactive zone drawing and manual staff occupancy overrides.
+  - Browser-based **COCO-SSD** person detection (`@tensorflow/tfjs` + `@tensorflow-models/coco-ssd`) across built-in webcams, USB cameras, consented local recordings, and **QR-paired smartphone/external camera nodes (`/camera`)** over HTTPS, plus RTSP/ONVIF stream bridge guidance for IP cameras.
   - **OpenAI Vision Equipment Scan (`/api/local/vision`):** Upload or capture a still photo to detect and categorize gym equipment with owner confirmation.
   - **Public HTTPS Registration QR Codes (`/api/local/member-qr.svg`):** Generates scannable QR codes pointing directly to the deployed `/workout?join=...` URL.
   - Measured utilization analytics, equipment transition logs, and **AI-prioritized operational recommendations** (`/api/advice`).
@@ -42,7 +44,7 @@ GymFlow connects live camera-based equipment occupancy detection with adaptive m
 
 ## Architecture
 
-- **Frontend:** React 19, TypeScript, Vite 8, plain CSS (`#F5F5F5` / `#FFFFFF` / `#232323` / `#D4F19B` design system).
+- **Frontend:** React 19, TypeScript, Vite 8, installable PWA (`manifest.webmanifest`, `sw.js`, vector icons), plain CSS (`#F5F5F5` / `#FFFFFF` / `#232323` / `#D4F19B` design system) responsive across mobile, tablet, and desktop.
 - **Backend & Real-Time:** Node.js 24, Express 5, Zod validation, SSE (`/api/events`), fixed-window per-IP + daily OpenAI budget rate limiting (`server/rate-limit.ts`).
 - **Database & Persistence:** Supabase Postgres (`gyms`, `gym_members`, `gym_configs`, `workout_sessions`, `equipment_events`, `relay_snapshots`) with Row Level Security (`supabase/migrations/`).
 - **AI & Vision:**
@@ -84,7 +86,7 @@ The repository includes [`render.yaml`](render.yaml) for one-click Blueprint dep
 
 - **Muhammed Sinan M (`@sidoxsinu`):** Product direction, repository ownership, physical iPhone/camera verification, and Render/Supabase setup.
 - **OpenAI Codex:** Foundation, occupancy engine, workout routing, initial integration lead, and test architecture ([PR #1](https://github.com/sidoxsinu/gymflow/pull/1), [PR #2](https://github.com/sidoxsinu/gymflow/pull/2), [PR #3](https://github.com/sidoxsinu/gymflow/pull/3)).
-- **Antigravity:** Approved UI implementation ([PR #5](https://github.com/sidoxsinu/gymflow/pull/5)), MVP completion, Supabase Postgres & RLS integration, OpenAI & `wger` integrations, SaaS UX refinement, and public Render deployment ([PR #4](https://github.com/sidoxsinu/gymflow/pull/4), [PR #6](https://github.com/sidoxsinu/gymflow/pull/6), [PR #7](https://github.com/sidoxsinu/gymflow/pull/7), [PR #8](https://github.com/sidoxsinu/gymflow/pull/8)).
+- **Antigravity:** Approved UI implementation ([PR #5](https://github.com/sidoxsinu/gymflow/pull/5)), MVP completion, Supabase Postgres & RLS integration, OpenAI & `wger` integrations, SaaS UX refinement, installable PWA & `/camera` remote camera node, and public Render deployment ([PR #4](https://github.com/sidoxsinu/gymflow/pull/4), [PR #6](https://github.com/sidoxsinu/gymflow/pull/6), [PR #7](https://github.com/sidoxsinu/gymflow/pull/7), [PR #8](https://github.com/sidoxsinu/gymflow/pull/8), [PR #9](https://github.com/sidoxsinu/gymflow/pull/9), [PR #10](https://github.com/sidoxsinu/gymflow/pull/10), [PR #11](https://github.com/sidoxsinu/gymflow/pull/11)).
 - **Manus:** Independent product audit ([`handoff/GF-MANUS.md`](handoff/GF-MANUS.md)).
 
 ## Current Limitations
