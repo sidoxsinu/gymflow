@@ -40,7 +40,7 @@ export function useOwnerController(input: { snapshot: Snapshot | null; connectio
           session.saveZone({ id: existing?.id ?? `Z-${crypto.randomUUID()}`, cameraId: camera.id, equipmentId, rect, enabled: true });
         }} />,
     })),
-    utilization: session.utilization, events: session.events, setup: <OwnerSetup session={session} />, error: session.error,
+    utilization: session.utilization, events: session.events, setup: <OwnerSetup session={session} />, error: session.error ?? session.storageWarning,
     onAddCamera: () => showSetup(), onRemoveCamera: (id) => session.stopCamera(id), onEditZones: showSetup,
     onSelectEquipment: (id) => { session.selectedEquipmentId = id; showSetup(); },
     onManualReport: (id, status) => session.report(id, status),

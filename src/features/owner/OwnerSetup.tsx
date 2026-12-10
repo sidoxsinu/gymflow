@@ -20,7 +20,7 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
     <p className="gf-hint">{session.modelState} · {session.publisherState}</p>
     {session.setupOpen && <>
       <p className="gf-hint">Video stays on this Mac. Only equipment status is shared. Seeded machine names are demo configuration, not evidence. Keep this tab open and the Mac awake.</p>
-      {(session.error || localError) && <p role="alert">{localError ?? session.error}</p>}
+      {(session.error || localError || session.storageWarning) && <p role="alert">{localError ?? session.error ?? session.storageWarning}</p>}
       <form onSubmit={(event) => { event.preventDefault(); session.connect(token); setToken(''); }} className="gf-form-row">
         <label>Owner analyzer key<input aria-label="Owner analyzer key" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} placeholder="From this Mac's private .env" /></label>
         <button type="submit">Connect relay</button>

@@ -1,12 +1,11 @@
 import { analyzerSnapshotSchema, PUBLISH_INTERVAL_MS, publicMachineSchema } from '../../../shared/api.js';
 import type { Mode, PublicMachine } from '../../../shared/api.js';
 import type { EquipmentConfig, EquipmentEvent, ManualReport, Observation, ObservedUtilization, Zone } from '../../../shared/domain.js';
-import { equipmentConfigSchema } from '../../../shared/domain.js';
 import { cameraError, enumerateCameras, openCamera } from '../cameras/media.js';
 import type { CameraRuntime } from '../cameras/media.js';
 import { loadDetector } from '../detection/detector.js';
 import type { PersonDetector } from '../detection/detector.js';
-import { defaultConfig, readConfig, saveConfig } from '../equipment/config.js';
+import { defaultConfig, normalizeConfig, readConfig, saveConfig } from '../equipment/config.js';
 import { DEFAULT_THRESHOLDS, fuseEvidence, publicState, reduceEquipment } from '../occupancy/engine.js';
 import type { MachineMemory } from '../occupancy/engine.js';
 import { observeZone } from '../occupancy/engine.js';
@@ -14,6 +13,7 @@ import { observeZone } from '../occupancy/engine.js';
 export class OwnerSession {
   config: EquipmentConfig;
   error: string | null;
+  storageWarning: string | null = null;
   devices: MediaDeviceInfo[] = [];
   cameras = new Map<string, CameraRuntime>();
   machines: PublicMachine[] = [];
@@ -162,14 +162,20 @@ export class OwnerSession {
     if (camera) { camera.obstructed = obstructed; this.invalidateCamera(id); this.tick(); }
   }
   updateConfig(next: EquipmentConfig) {
+    let validated: EquipmentConfig;
     try {
-      const validated = equipmentConfigSchema.parse(next);
-      for (const equipment of validated.equipment) publicMachineSchema.parse({ ...equipment, status: 'unknown', conflict: false, reason: 'Configuration validation', source: 'none', lastObservedAgeMs: null });
-      this.config = validated;
-      saveConfig(this.config, localStorage);
-      this.observations.clear(); this.memories.clear(); this.evidenceEpoch++;
-      this.error = null;
-    } catch { this.error = 'Configuration was invalid or could not be saved locally. Check names, IDs and rectangle bounds.'; }
+      validated = normalizeConfig(next);
+    } catch {
+      this.error = 'Configuration is invalid. Check names, IDs and rectangle bounds; the working configuration was kept.';
+      this.notify(); return;
+    }
+    this.config = validated;
+    this.observations.clear(); this.memories.clear(); this.evidenceEpoch++;
+    this.error = null;
+    // An edit invalidates evidence even if storage is denied or full.
+    this.tick();
+    try { saveConfig(validated, localStorage); this.storageWarning = null; }
+    catch { this.storageWarning = 'Configuration updated in memory only; local storage is unavailable. Keep this tab open or retry saving.'; }
     this.notify();
   }
   saveZone(zone: Zone) {
