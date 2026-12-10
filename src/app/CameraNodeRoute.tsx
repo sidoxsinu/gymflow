@@ -3,7 +3,7 @@ import { PROTOCOL_VERSION } from '../../shared/api.js';
 import type { PublicMachine } from '../../shared/api.js';
 import { loadDetector } from '../features/detection/detector.js';
 import type { PersonDetector } from '../features/detection/detector.js';
-import { defaultConfig } from '../features/equipment/config.js';
+import { demoConfig } from '../features/equipment/config.js';
 import { BrandWordmark, StatusPill } from '../ui/components.js';
 import { CameraIcon, ChevronLeftIcon } from '../ui/icons.js';
 import '../ui/ui.css';
@@ -16,7 +16,7 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [selectedMachineId, setSelectedMachineId] = useState('M001');
   const [machines, setMachines] = useState<PublicMachine[]>(() =>
-    defaultConfig().equipment.map((eq) => ({
+    demoConfig().equipment.map((eq) => ({
       ...eq, status: 'unknown', conflict: false, source: 'none', reason: 'Awaiting camera frame', lastObservedAgeMs: null,
     })),
   );

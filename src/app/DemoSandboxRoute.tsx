@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PROTOCOL_VERSION } from '../../shared/api.js';
 import type { MachineStatus, PublicMachine, Snapshot } from '../../shared/api.js';
 import type { PlanInput, WorkoutPlan } from '../../shared/domain.js';
-import { defaultConfig } from '../features/equipment/config.js';
+import { demoConfig } from '../features/equipment/config.js';
 import { workoutTemplates } from '../features/workout/catalog.js';
 import {
   applyReroute,
@@ -20,7 +20,7 @@ import { BrandWordmark, StatusPill } from '../ui/components.js';
 import { ChevronLeftIcon } from '../ui/icons.js';
 
 function buildDemoMachines(statuses: Record<string, MachineStatus>): PublicMachine[] {
-  const base = defaultConfig().equipment;
+  const base = demoConfig().equipment;
   return base.map((eq) => {
     const status = statuses[eq.id] ?? 'available';
     return {
