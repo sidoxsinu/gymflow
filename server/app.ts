@@ -9,12 +9,14 @@ import type { Relay } from './relay.js';
 import { getModelAsset, validModelFile } from './model.js';
 import { demoLatency } from './demo-latency.js';
 import {
+  deriveCameraPairToken,
   isHostedDeployment,
   isLocalOwnerRequest,
   isOwnerAuthorized,
   isSameOriginHostedRequest,
   matchesSecret,
   publicMemberUrls,
+  resolvePublicOrigin,
 } from './local-session.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
 import qrcode from 'qrcode-generator';
@@ -142,10 +144,31 @@ export function createApp(options: AppOptions) {
     await gym.ensureReady(true);
     const url = req.query.url;
     const bases = publicMemberUrls(req.socket.localPort ?? 8787, req);
-    const allowed = [...bases, ...bases.map((base) => `${base}?join=${gym.gym()?.joinCode ?? ''}`)];
+    const currentGym = gym.gym();
+    const origin = resolvePublicOrigin(req) ?? (req.headers.host ? `http://${req.headers.host}` : '');
+    const cameraPairUrl = currentGym && origin ? `${origin}/camera?gym=${encodeURIComponent(currentGym.id)}&pair=${encodeURIComponent(deriveCameraPairToken(currentGym.id, options.token))}` : '';
+    const allowed = [
+      ...bases,
+      ...bases.map((base) => `${base}?join=${currentGym?.joinCode ?? ''}`),
+      ...(cameraPairUrl ? [cameraPairUrl] : []),
+    ];
     if (typeof url !== 'string' || !allowed.includes(url)) { res.sendStatus(400); return; }
     const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
     res.type('image/svg+xml').send(qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true }));
+  });
+  app.post('/api/local/camera-pair', async (req, res) => {
+    await gym.ensureReady(true);
+    const currentGymId = req.get('X-Gym-Id') || gym.gym()?.id;
+    if (!currentGymId || !isOwnerAuthorized(req, { analyzerToken: options.token, gymId: currentGymId }) || req.get('X-GymFlow-Local') !== '1') {
+      res.sendStatus(403);
+      return;
+    }
+    const baseMember = publicMemberUrls(req.socket.localPort ?? 8787, req)[0];
+    const origin = baseMember ? new URL(baseMember).origin : (resolvePublicOrigin(req) ?? (req.headers.host ? `http://${req.headers.host}` : ''));
+    if (!origin) { res.status(400).json({ error: 'Public or private network URL unavailable.' }); return; }
+    const pairToken = deriveCameraPairToken(currentGymId, options.token);
+    const pairUrl = `${origin}/camera?gym=${encodeURIComponent(currentGymId)}&pair=${encodeURIComponent(pairToken)}`;
+    res.json({ pairUrl, qrSvgUrl: `/api/local/member-qr.svg?url=${encodeURIComponent(pairUrl)}` });
   });
   app.get('/api/health', (_req, res) => { res.json(relay.heartbeat()); });
   app.get('/api/snapshot', async (_req, res) => { res.json(await currentSnapshot()); });
@@ -161,8 +184,12 @@ export function createApp(options: AppOptions) {
   });
   app.post('/api/analyzer/snapshot', (req, res, next) => {
     const authorization = req.get('authorization') ?? '';
-    const provided = createHash('sha256').update(authorization.startsWith('Bearer ') ? authorization.slice(7) : '').digest();
-    if (!timingSafeEqual(provided, expectedToken)) { res.status(401).json({ error: 'Unauthorized analyzer' }); return; }
+    const bearer = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+    const provided = createHash('sha256').update(bearer).digest();
+    const gymId = req.get('X-Gym-Id') || gym.gym()?.id;
+    const validMaster = timingSafeEqual(provided, expectedToken);
+    const validCameraPair = Boolean(gymId && matchesSecret(bearer, deriveCameraPairToken(gymId, options.token)));
+    if (!validMaster && !validCameraPair) { res.status(401).json({ error: 'Unauthorized analyzer' }); return; }
     // A custom bearer header is required; no cookies, wildcard CORS, or URL tokens.
     if (!req.is('application/json')) { res.status(415).json({ error: 'Expected application/json' }); return; }
     next();
@@ -220,7 +247,7 @@ export function createApp(options: AppOptions) {
   if (options.staticDirectory) {
     const staticDirectory = resolve(options.staticDirectory);
     app.use(express.static(staticDirectory, { index: false }));
-    app.get(['/', '/demo', '/exercises', '/home', '/workout', '/plan', '/owner', '/owner/cameras', '/owner/equipment', '/owner/analytics', '/owner/settings', '/owner/insights', '/setup'], (_req, res) => {
+    app.get(['/', '/demo', '/exercises', '/camera', '/home', '/workout', '/plan', '/owner', '/owner/cameras', '/owner/equipment', '/owner/analytics', '/owner/settings', '/owner/insights', '/setup'], (_req, res) => {
       res.set('Cache-Control', 'no-store').sendFile(resolve(staticDirectory, 'index.html'));
     });
   }

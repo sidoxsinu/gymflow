@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 const LandingPage = lazy(() => import('./LandingPage.js'));
 const DemoSandboxRoute = lazy(() => import('./DemoSandboxRoute.js'));
 const ExerciseLibraryRoute = lazy(() => import('./ExerciseLibraryRoute.js'));
+const CameraNodeRoute = lazy(() => import('./CameraNodeRoute.js'));
 const OwnerRoute = lazy(() => import('./OwnerRoute.js'));
 const MemberRoute = lazy(() => import('./MemberRoute.js'));
 const Preview = import.meta.env.DEV ? lazy(() => import('../ui/preview/Preview.js')) : null;
@@ -33,6 +34,7 @@ export function App() {
   else if (path === '/') screen = <LandingPage onNavigate={navigate} />;
   else if (path === '/demo') screen = <DemoSandboxRoute onNavigate={navigate} />;
   else if (path === '/exercises') screen = <ExerciseLibraryRoute onNavigate={navigate} />;
+  else if (path === '/camera') screen = <CameraNodeRoute onNavigate={navigate} />;
   else if (OWNER_PATHS.includes(path)) screen = <OwnerRoute pathname={path} onNavigate={navigate} />;
   else if (MEMBER_PATHS.includes(path)) {
     screen = (

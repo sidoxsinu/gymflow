@@ -184,7 +184,7 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
                 <h3>Privacy &amp; Availability Notice</h3>
                 <p className="gf-m-subtitle">
                   No camera permissions are requested on this phone and no video leaves the
-                  gym analyzer Mac. Workout plans and locks are stored locally in your
+                  gym camera node. Workout plans and locks are stored locally in your
                   browser. Equipment availability is advisory only and never reserves a
                   machine.
                 </p>

@@ -7,6 +7,7 @@ import type { OwnerSession } from './session.js';
 import { LocalRecorder } from './LocalRecorder.js';
 import { MemberPairing } from './MemberPairing.js';
 import { EquipmentAssist } from './EquipmentAssist.js';
+import { ownerHeaders } from '../../app/gym-client.js';
 
 function fields(event: FormEvent<HTMLFormElement>) { event.preventDefault(); return new FormData(event.currentTarget); }
 export function OwnerSetup({ session }: { session: OwnerSession }) {
@@ -17,6 +18,7 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
   const [name, setName] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [cameraPair, setCameraPair] = useState<{ pairUrl: string; qrSvgUrl: string } | null>(null);
   const selected = session.selectedCameraId;
   function setSelection(id: string) { session.selectedCameraId = id || null; session.notify(); }
   return <div className="gf-owner-setup">
@@ -65,6 +67,25 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
           <button type="button" disabled={session.busy || !file} onClick={() => { if (file) void session.addCamera(slot, name || 'Prerecorded view', { file }); }}>Start RECORDED fallback</button>
         </div>
         <p className="gf-hint">Recordings are not uploaded for occupancy analysis. Select RECORDED mode to use recorded evidence; LIVE excludes it. Live cameras restore when browser permission allows. Reselect recorded files after reload.</p>
+        <div className="gf-form-row" style={{ marginTop: 8 }}>
+          <button type="button" onClick={() => {
+            setLocalError(null);
+            void fetch('/api/local/camera-pair', { method: 'POST', headers: ownerHeaders() })
+              .then(async (res) => {
+                if (!res.ok) throw new Error('Authorize as gym owner first to generate a camera pairing QR.');
+                setCameraPair(await res.json() as { pairUrl: string; qrSvgUrl: string });
+              })
+              .catch((err: Error) => setLocalError(err.message));
+          }}>Pair smartphone / external camera</button>
+        </div>
+        {cameraPair && <div className="gf-member-pairing" style={{ marginTop: 8 }}>
+          <div><strong>Remote camera node</strong><p className="gf-hint">Scan on any Android, iOS, tablet, or laptop browser over HTTPS to stream live station status (raw video stays on that device).</p>
+            <p><a href={cameraPair.pairUrl} target="_blank" rel="noreferrer">{cameraPair.pairUrl}</a></p></div>
+          <img width="144" height="144" src={cameraPair.qrSvgUrl} alt="Scan to pair remote camera" />
+        </div>}
+        <details style={{ marginTop: 8 }}><summary>IP cameras &amp; RTSP / ONVIF streams</summary>
+          <p className="gf-hint">Browsers cannot decode raw <code>rtsp://</code> directly. For authorized IP cameras or CCTV NVRs, run a local WebRTC/HLS bridge (such as MediaMTX or <code>ffmpeg</code> converting RTSP to HLS) on your local network and load the HTTPS stream or recorded segment here.</p>
+        </details>
         {session.config.cameras.map((camera) => {
           const runtime = session.cameras.get(camera.id);
           return <div key={camera.id} className="gf-source-controls"><strong>{camera.name}</strong> <span>{camera.mode.toUpperCase()} · {runtime?.health ?? 'offline'}</span>

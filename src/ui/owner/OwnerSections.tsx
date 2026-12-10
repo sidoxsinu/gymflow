@@ -58,7 +58,7 @@ export function CameraGridCard({
               </span>
             </div>
             <p className="gf-card-sub">
-              {compact ? 'Previews stay active while you work. Video remains on this Mac.' : 'Local person detection and zone occupancy across configured camera views.'}
+              {compact ? 'Previews stay active while you work. Video remains on this device.' : 'Local person detection and zone occupancy across configured camera views.'}
             </p>
           </div>
         </div>
@@ -99,7 +99,7 @@ export function CameraGridCard({
             <CameraIcon size={24} />
             <p className="gf-empty-title">No camera sources running</p>
             <p className="gf-empty-desc">
-              Video stays on this Mac. Add a local webcam or a labeled prerecorded video in
+              Video stays on this device. Add a webcam or a labeled prerecorded video in
               setup to run person detection and zone mapping.
             </p>
             <button type="button" className="gf-btn gf-btn--primary" onClick={onAddCamera}>
@@ -469,7 +469,7 @@ export function EventsCard({
         <div className="gf-empty-box gf-empty-box--compact">
           <p className="gf-empty-title">No status transitions yet</p>
           <p className="gf-empty-desc">
-            Member workout routing runs locally on each iPhone; equipment state changes
+            Member workout routing runs locally on each member device; equipment state changes
             appear here as camera or manual evidence updates.
           </p>
         </div>
