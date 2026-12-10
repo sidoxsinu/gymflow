@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { OwnerNavSection, OwnerViewProps } from '../../shared/views.js';
 import { computeOwnerSummary, formatHeaderDate } from './format.js';
 import {
@@ -36,6 +36,14 @@ export function OwnerView(props: OwnerViewProps) {
     setInternalSection(next);
     props.onSectionChange?.(next);
   };
+  useEffect(() => {
+    const openSection = (event: Event) => {
+      const next = (event as CustomEvent<unknown>).detail;
+      if (next === 'members' || next === 'cameras' || next === 'settings') setSection(next);
+    };
+    window.addEventListener('gymflow:owner-section', openSection);
+    return () => window.removeEventListener('gymflow:owner-section', openSection);
+  }, [props.onSectionChange]);
   const [confirmReset, setConfirmReset] = useState(false);
   const summary = computeOwnerSummary({
     machines: props.machines,
@@ -74,7 +82,7 @@ export function OwnerView(props: OwnerViewProps) {
 
       <aside className="gf-sidebar" aria-label="Owner sections">
         <div className="gf-sidebar-top">
-          <BrandWordmark subtitle="Owner Console" />
+          <BrandWordmark />
         </div>
 
         <nav className="gf-sidebar-nav" aria-label="Owner primary navigation">
@@ -124,8 +132,6 @@ export function OwnerView(props: OwnerViewProps) {
           </div>
 
           <div className="gf-owner-actions">
-            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => jumpToSetupCard('gf-gym-management')}>Manage gym</button>
-            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => jumpToSetupCard('gf-member-connect')}>Connect phone</button>
             <button
               type="button"
               className="gf-btn gf-btn--primary"
@@ -143,7 +149,7 @@ export function OwnerView(props: OwnerViewProps) {
               <span>Reset</span>
             </button>
             {confirmReset && <div role="group" aria-label="Confirm demo reset" className="gf-card-actions">
-              <span role="status">Stop cameras and reset equipment, zones and session metrics?</span>
+              <span role="status">Reset this workspace?</span>
               <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setConfirmReset(false); props.onReset(); }}>Confirm reset</button>
               <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setConfirmReset(false)}>Cancel</button>
             </div>}
@@ -154,16 +160,16 @@ export function OwnerView(props: OwnerViewProps) {
           <div className="gf-page-title-row">
             <h1 className="gf-owner-title">
               {section === 'dashboard'
-                ? 'Operations Overview'
+                ? 'Dashboard'
                 : section === 'cameras'
-                  ? 'Cameras & Zone Mapping'
+                  ? 'Cameras'
                   : section === 'equipment'
-                    ? 'Equipment Registry & Status'
+                    ? 'Equipment'
                     : section === 'analytics'
-                      ? 'Measured Utilization & Events'
+                      ? 'Analytics'
                       : section === 'members'
-                        ? 'Members & Invite'
-                      : 'Analyzer Settings & Setup'}
+                        ? 'Members'
+                      : 'Settings'}
             </h1>
             {section !== 'dashboard' && (
               <button
@@ -185,18 +191,18 @@ export function OwnerView(props: OwnerViewProps) {
           )}
 
           {section === 'dashboard' && (
-              <section className="gf-kpi-strip" aria-label="Measured summary metrics">
+              <section className="gf-kpi-strip" aria-label="Gym summary">
                 <article className="gf-kpi-card">
                   <div className="gf-kpi-icon">
                     <DumbbellIcon size={18} />
                   </div>
                   <div className="gf-kpi-content">
-                    <span className="gf-kpi-label">Unique Machines</span>
+                        <span className="gf-kpi-label">Equipment</span>
                     <div className="gf-kpi-value-row">
                       <strong className="gf-kpi-value gf-num">{summary.totalMachines}</strong>
                       <span className="gf-kpi-breakdown gf-num">
-                        {summary.availableCount} avail · {summary.occupiedCount} occ ·{' '}
-                        {summary.unknownCount} unk
+                        {summary.availableCount} available · {summary.occupiedCount} occupied ·{' '}
+                        {summary.unknownCount} unknown
                       </span>
                     </div>
                   </div>
@@ -207,7 +213,7 @@ export function OwnerView(props: OwnerViewProps) {
                     <ChartIcon size={18} />
                   </div>
                   <div className="gf-kpi-content">
-                    <span className="gf-kpi-label">Observed Utilization</span>
+                        <span className="gf-kpi-label">Utilization</span>
                     <div className="gf-kpi-value-row">
                       <strong className="gf-kpi-value gf-num">
                         {summary.overallUtilizationPct !== null
@@ -232,7 +238,7 @@ export function OwnerView(props: OwnerViewProps) {
                     <DashboardIcon size={18} />
                   </div>
                   <div className="gf-kpi-content">
-                    <span className="gf-kpi-label">Observation Coverage</span>
+                        <span className="gf-kpi-label">Coverage</span>
                     <div className="gf-kpi-value-row">
                       <strong className="gf-kpi-value gf-num">
                         {summary.overallCoveragePct !== null
@@ -253,13 +259,13 @@ export function OwnerView(props: OwnerViewProps) {
                     <CameraIcon size={18} />
                   </div>
                   <div className="gf-kpi-content">
-                    <span className="gf-kpi-label">Camera Sources</span>
+                        <span className="gf-kpi-label">Cameras</span>
                     <div className="gf-kpi-value-row">
                       <strong className="gf-kpi-value gf-num">
                         {summary.onlineCameraCount} / {summary.totalCameraCount}
                       </strong>
                       <span className="gf-kpi-breakdown gf-num">
-                        {props.events.length} logged transitions
+                        {props.events.length} updates
                       </span>
                     </div>
                   </div>
@@ -271,19 +277,18 @@ export function OwnerView(props: OwnerViewProps) {
             <section className="gf-card gf-onboarding-strip" aria-label="Quick setup checklist">
               <div className="gf-card-head">
                 <div>
-                  <h2>Quick Setup</h2>
-                  <p className="gf-card-sub">Follow these steps to configure your gym and share live availability with members.</p>
+                  <h2>Set up your gym</h2>
                 </div>
               </div>
               <div className="gf-onboarding-steps">
                 <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => jumpToSetupCard('gf-gym-management')}>
-                  1. {props.gymName ? `Gym: ${props.gymName}` : 'Create Gym'}
+                  1. {props.gymName ? 'Gym' : 'Create gym'}
                 </button>
                 <button type="button" className="gf-btn gf-btn--primary gf-btn--sm" onClick={openSetup}>
-                  2. Camera + Equipment
+                  2. Camera + equipment
                 </button>
-                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => jumpToSetupCard('gf-member-connect')}>
-                  3. Share Member QR
+                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setSection('members')}>
+                  3. Invite members
                 </button>
               </div>
             </section>
@@ -398,7 +403,7 @@ export function OwnerView(props: OwnerViewProps) {
           {props.setup !== null && (
             <section
               className="gf-card gf-setup-card"
-              aria-label="Analyzer setup"
+              aria-label="Setup"
               hidden={section === 'equipment' || section === 'analytics' || section === 'members'}
             >
               {section === 'settings' && props.management}

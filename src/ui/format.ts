@@ -176,11 +176,11 @@ export function computeOwnerSummary(input: {
     alerts.push({
       id: 'relay-connection',
       severity: 'warning',
-      title: connection === 'stale' ? 'Analyzer evidence is stale' : 'Relay connection is offline',
+      title: connection === 'stale' ? 'Camera updates are stale' : 'Connection is offline',
       description:
         connection === 'stale'
-          ? 'Published snapshots have aged past TTL; member phones treat status as unknown.'
-          : 'The local relay reconnects automatically. Open setup to check the camera or local connection.',
+          ? 'Equipment is marked Unknown until a fresh camera update arrives.'
+          : 'Connection will retry automatically. Open setup to check the camera.',
       actionLabel: 'Open Setup',
       actionType: 'add-camera',
     });
@@ -226,7 +226,7 @@ export function computeOwnerSummary(input: {
         id: `blind-${machine.id}`,
         severity: 'info',
         title: `No fresh evidence: ${machine.name}`,
-        description: `${machine.id} has no reliable current observation. Check source health and calibration, or file a staff-verified 2-min report.`,
+        description: `${machine.name} has no reliable current observation. Check the camera or add a staff update.`,
         actionLabel: 'Configure',
         actionType: 'select-equipment',
         targetId: machine.id,

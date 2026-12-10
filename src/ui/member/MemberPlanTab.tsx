@@ -33,7 +33,6 @@ export function MemberPlanTab({
   machines,
   currentPlan,
   connection,
-  mode,
   homeSetup,
   onCreatePlan,
   onClearPlan,
@@ -156,12 +155,12 @@ export function MemberPlanTab({
           <AlertIcon size={16} />
           <div>
             <span>
-              An active workout is in progress. Complete it before replacing your current plan.
+              Finish your current workout first.
             </span>
             {onClearPlan && (
               <div style={{ marginTop: 8 }}>
                 <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={onClearPlan}>
-                  Reset active workout
+                  Reset workout
                 </button>
               </div>
             )}
@@ -169,12 +168,10 @@ export function MemberPlanTab({
         </div>
       )}
 
-      {profile && <section className="gf-m-card"><h2>Built around your preferences</h2><p className="gf-m-subtitle">{profile.goal} · {profile.level} · {profile.timeBudgetMinutes} min. {planMode === 'home' ? 'Tailored to your declared home equipment and space.' : 'Rule-based selection from curated exercises and registered gym equipment.'} Not a medical prescription.</p></section>}
-      <p className="gf-m-subtitle">One active workout at a time. Finish it before switching modes.</p>
+      {profile && <section className="gf-m-card"><h2>Your preferences</h2><p className="gf-m-subtitle">{profile.goal} · {profile.level} · {profile.timeBudgetMinutes} min</p></section>}
       {planMode === 'home' && (
         <section className="gf-m-section" aria-label="Home setup">
-          <h2>Your Home Setup</h2>
-          <p className="gf-m-subtitle">Self-reported equipment and space. Works without the gym connection; no camera is used.</p>
+          <h2>Home setup</h2>
           <div className="gf-chip-row" role="group" aria-label="Available home equipment">
             {([
               { id: 'bodyweight', label: 'Bodyweight' },
@@ -194,11 +191,11 @@ export function MemberPlanTab({
                 disabled={aiGeneration?.busy} aria-pressed={space === item} onClick={() => setSpace(item)}>{item === 'standing' ? 'Standing area' : item === 'mat' ? 'Mat-sized area' : 'Larger area'}</button>
             ))}
           </div>
-          {updatingHome && <p className="gf-m-subtitle">Update Setup keeps every exercise, progress, lock and rest period. Unavailable exercises stay in your queue; eligible pending exercises can be moved with Apply Change.</p>}
+          {updatingHome && <p className="gf-m-subtitle">Your progress stays saved.</p>}
         </section>
       )}
       <section className="gf-m-section" aria-labelledby="gf-budget-title">
-        <h2 id="gf-budget-title">Time Budget</h2>
+        <h2 id="gf-budget-title">Time</h2>
         <div className="gf-chip-row">
           {BUDGET_PRESETS.map((minutes) => (
             <button
@@ -227,7 +224,7 @@ export function MemberPlanTab({
 
         {budgetPreset === 'custom' && (
           <label className="gf-custom-minutes">
-            <span>Custom minutes</span>
+            <span>Minutes</span>
             <input
               disabled={aiGeneration?.busy}
               type="number"
@@ -243,7 +240,7 @@ export function MemberPlanTab({
         )}
         {!validBudget && (
           <p id="gf-custom-minutes-error" className="gf-m-subtitle" role="alert">
-            Enter a whole number of minutes from 5 to 240.
+            Choose 5–240 minutes.
           </p>
         )}
       </section>
@@ -251,16 +248,16 @@ export function MemberPlanTab({
       {planMode === 'gym' && (
         <section className="gf-m-section" aria-labelledby="gf-plan-equip-title">
           <div className="gf-m-section-head">
-            <h2 id="gf-plan-equip-title">Equipment Availability (Gym)</h2>
+            <h2 id="gf-plan-equip-title">Equipment</h2>
             <span className="gf-inline-conn gf-inline-conn--inline">
               <span className={`gf-dot gf-dot--${connection}`} aria-hidden="true" />
-              <span>{connection === 'live' ? mode.toUpperCase() : connection}</span>
+              <span>{connection === 'live' ? 'Live' : 'Offline'}</span>
             </span>
           </div>
 
           {machines.length === 0 ? (
             <p className="gf-m-subtitle">
-              No equipment snapshot received yet. Plan generation remains available.
+              No equipment yet. You can still create a plan.
             </p>
           ) : (
             <div className="gf-avail-grid">
@@ -282,10 +279,10 @@ export function MemberPlanTab({
       )}
 
       <section className="gf-m-section" aria-labelledby="gf-templates-title">
-        <h2 id="gf-templates-title">Curated Routine</h2>
+        <h2 id="gf-templates-title">Routine</h2>
         {modeTemplates.length === 0 ? (
           <div className="gf-m-card gf-m-empty">
-            <p>No workout templates available from the routing controller yet.</p>
+            <p>No routines yet.</p>
           </div>
         ) : (
           <div className="gf-template-tabs" role="group" aria-label="Workout templates">
@@ -317,7 +314,7 @@ export function MemberPlanTab({
 
       {activeTemplate && (
         <section className="gf-m-section" aria-labelledby="gf-preview-title">
-          <h2 id="gf-preview-title">Plan Preview</h2>
+        <h2 id="gf-preview-title">Preview</h2>
           <div className="gf-m-card gf-plan-preview">
             <div className="gf-plan-preview-head">
               <span className="gf-icon-badge" aria-hidden="true">
@@ -381,11 +378,11 @@ export function MemberPlanTab({
         disabled={aiGeneration?.busy || !activeTemplate || !validBudget || (hasIncompleteActivePlan && !updatingHome) || (!updatingHome && eligibleCount === 0)}
         onClick={() => handleGenerate()}
       >
-        {updatingHome ? 'Update Home Setup' : 'Create Plan'}
+          {updatingHome ? 'Update setup' : 'Create plan'}
       </button>
       {onGenerateAiPlan && <section className="gf-m-card">
         <label className="gf-m-prompt-label">
-          <span>Describe your workout focus (optional)</span>
+          <span>Workout focus <small>(optional)</small></span>
           <input
             type="text"
             className="gf-input"
@@ -393,11 +390,11 @@ export function MemberPlanTab({
             value={aiPrompt}
             disabled={!aiGeneration?.enabled || aiGeneration.busy}
             onChange={(e) => setAiPrompt(e.target.value)}
-            placeholder="e.g. I have 30 minutes and want to train chest"
+            placeholder="e.g. chest in 30 minutes"
           />
         </label>
         <div className="gf-chip-row" style={{ marginBottom: 10 }}>
-          {['Train chest & upper body', 'Balanced legs & core', 'Quick cardio finisher'].map((preset) => (
+          {['Upper body', 'Legs + core', 'Quick cardio'].map((preset) => (
             <button
               key={preset}
               type="button"
@@ -411,9 +408,9 @@ export function MemberPlanTab({
         </div>
         <button type="button" className="gf-btn gf-btn--secondary gf-btn--full" onClick={() => handleGenerate(true)}
           disabled={!aiGeneration?.enabled || aiGeneration.busy || !activeTemplate || !validBudget || !eligibleCount || hasIncompleteActivePlan || updatingHome || lockedIds.length > 0 || Boolean(currentPlan?.exercises.some((exercise) => exercise.state !== 'completed' && exercise.locked))}>
-          {aiGeneration?.busy ? 'Selecting approved exercises…' : 'Generate with AI'}
+          {aiGeneration?.busy ? 'Creating…' : 'Use AI'}
         </button>
-        <p className="gf-machine-meta">{aiGeneration?.enabled ? 'Selects and orders curated exercises matching your request and live availability. Doses stay curated.' : 'Optional AI is not enabled. Create Plan uses local curated rules and requires no API key.'}</p>
+        <p className="gf-machine-meta">{aiGeneration?.enabled ? 'Uses your focus and current equipment.' : 'Create plan uses built-in routines.'}</p>
       </section>}
     </div>
   );

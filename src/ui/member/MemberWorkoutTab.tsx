@@ -95,16 +95,13 @@ export function MemberWorkoutTab({
     return (
       <section className="gf-m-card gf-m-empty">
         <h2>No active workout</h2>
-        <p>
-          Build a workout plan with your time budget and lock preferences to get live
-          equipment-aware exercise recommendations.
-        </p>
+        <p>Create a plan to get started.</p>
         <button
           type="button"
           className="gf-btn gf-btn--primary gf-btn--full"
           onClick={onOpenPlan}
         >
-          Create Workout Plan
+          Create plan
         </button>
       </section>
     );
@@ -147,6 +144,7 @@ export function MemberWorkoutTab({
   const ringDashOffset = ringCircumference * (1 - ringProgress);
 
   const nameById = new Map(plan.exercises.map((e) => [e.id, e.name]));
+  const equipmentNameById = new Map(machines.map((machine) => [machine.id, machine.name]));
 
   // Find index to place the inline reroute card cleanly right after completed/in-progress/blocked lead items
   const firstPendingIdx = plan.exercises.findIndex((e) => e.state === 'pending');
@@ -155,8 +153,7 @@ export function MemberWorkoutTab({
 
   return (
     <div className="gf-m-stack">
-      <p className="gf-machine-meta">{plan.generation === 'ai-selection' ? 'AI-selected from curated exercises · doses unchanged' : 'Rule-based curated plan'}</p>
-      {plan.mode === 'home' && <div className="gf-m-card"><p className="gf-m-subtitle">Home · self-reported equipment and space. No gym camera data is used.</p><button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={onOpenPlan}>Edit Home Setup</button></div>}
+      {plan.mode === 'home' && <div className="gf-m-card"><strong>Home workout</strong><button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={onOpenPlan}>Edit setup</button></div>}
       <section className="gf-m-card gf-m-workout-summary" aria-label="Workout timing summary">
         <div className="gf-ring-wrap">
           <svg width="68" height="68" viewBox="0 0 68 68" aria-hidden="true">
@@ -200,15 +197,15 @@ export function MemberWorkoutTab({
       </section>
 
       {homeAlternatives.length > 0 && onRankAlternatives && <section className="gf-m-card">
-        <h3>Find a suitable alternative</h3><p className="gf-m-subtitle">Compare the eligible replacements below using your goal and experience. Your current workout stays intact until you accept.</p>
-        <button type="button" className="gf-btn gf-btn--secondary" disabled={alternativeAdvice?.busy} onClick={onRankAlternatives}>{alternativeAdvice?.busy ? 'Comparing…' : 'Compare alternatives with AI'}</button>
+        <h3>Need an alternative?</h3>
+        <button type="button" className="gf-btn gf-btn--secondary" disabled={alternativeAdvice?.busy} onClick={onRankAlternatives}>{alternativeAdvice?.busy ? 'Finding…' : 'Find alternatives'}</button>
         {alternativeAdvice?.message && <p role="status" className="gf-m-subtitle">{alternativeAdvice.message}</p>}
       </section>}
       {restLeftSec > 0 && (
         <div className="gf-rest-banner" role="status">
           <ClockIcon size={16} />
           <span className="gf-num">
-            Recovery rest: {restLeftSec}s remaining before starting the next exercise.
+            Rest: {restLeftSec}s
           </span>
         </div>
       )}
@@ -224,8 +221,7 @@ export function MemberWorkoutTab({
         <div className="gf-warning-banner" role="status">
           <AlertIcon size={16} />
           <span>
-            Live recommendations paused ({connection}). You can still complete an exercise
-            already in progress.
+            Live updates paused. You can finish the current exercise.
           </span>
         </div>
       )}
@@ -241,7 +237,7 @@ export function MemberWorkoutTab({
         <section className="gf-reroute-card" aria-label="Workout complete">
           <div className="gf-reroute-copy">
             <strong>Workout complete</strong>
-            <p>All {totalCount} exercises finished. Start a new plan whenever ready.</p>
+            <p>All {totalCount} exercises finished.</p>
           </div>
           <button type="button" className="gf-btn gf-btn--primary" onClick={onOpenPlan}>
             New Plan
@@ -415,9 +411,9 @@ export function MemberWorkoutTab({
                       </>
                     )}
                     <p className="gf-machine-meta gf-num">
-                      {plan.mode === 'home' ? 'Home requirements' : 'Equipment IDs'}:{' '}
+                      {plan.mode === 'home' ? 'Home requirements' : 'Equipment'}:{' '}
                       {plan.mode === 'home' ? `${exercise.homeRequirements?.join(', ') || 'None'} · ${exercise.minimumSpace ?? 'standing'} space` : exercise.eligibleEquipmentIds.length > 0
-                        ? exercise.eligibleEquipmentIds.join(', ')
+                        ? exercise.eligibleEquipmentIds.map((id) => equipmentNameById.get(id) ?? 'Equipment').join(', ')
                         : 'None'}{' '}
                       · Rest after: {exercise.restSec}s
                     </p>

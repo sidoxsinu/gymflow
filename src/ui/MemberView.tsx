@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { MemberViewProps } from '../../shared/views.js';
-import { connectionLabel, modeLabel } from './format.js';
+import { connectionLabel } from './format.js';
 import {
   CalendarIcon,
   ChevronLeftIcon,
@@ -36,9 +36,9 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
     tab === 'workout'
       ? 'Workout'
       : tab === 'plan'
-        ? 'Create Plan'
+        ? 'Plan'
         : tab === 'profile'
-          ? 'Session & Status'
+          ? 'Profile'
           : 'Today';
 
   return (
@@ -154,22 +154,15 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
               {props.profileSlot}
               <div className="gf-m-card gf-profile-card">
                 <h2>{props.gymName}</h2>
-                <p className="gf-m-subtitle">
-                  {homeMode ? 'Local home workout using your declared equipment and space.' : 'Real-time workout guidance connected over local gym Wi-Fi.'}
-                </p>
 
                 <dl className="gf-detail-grid gf-detail-grid--stacked">
                   <div>
-                    <dt>{homeMode ? 'Connection' : 'Relay Connection'}</dt>
-                    <dd>{homeMode ? 'Local (no gym relay required)' : connectionLabel(props.connection)}</dd>
-                  </div>
-                  <div>
-                    <dt>Source Mode</dt>
-                    <dd>{homeMode ? 'Home · self-reported' : modeLabel(props.mode)}</dd>
+                    <dt>Connection</dt>
+                    <dd>{homeMode ? 'Home' : connectionLabel(props.connection)}</dd>
                   </div>
                   {!homeMode && (
                     <div>
-                      <dt>Monitored Machines</dt>
+                      <dt>Equipment</dt>
                       <dd className="gf-num">{props.machines.length}</dd>
                     </div>
                   )}
@@ -181,27 +174,21 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
               </div>
 
               <div className="gf-m-card gf-profile-card">
-                <h3>Privacy &amp; Availability Notice</h3>
-                <p className="gf-m-subtitle">
-                  No camera permissions are requested on this phone and no video leaves the
-                  gym camera node. Workout plans and locks are stored locally in your
-                  browser. Equipment availability is advisory only and never reserves a
-                  machine.
-                </p>
+                <details><summary>Privacy</summary><p className="gf-m-subtitle">Camera video stays at the gym. Your plan stays on this device.</p></details>
                 <div className="gf-row-actions">
                   <button
                     type="button"
                     className="gf-btn gf-btn--secondary"
                     onClick={() => setTab('home')}
                   >
-                    Back to Today
+                    Back
                   </button>
                   <button
                     type="button"
                     className="gf-btn gf-btn--primary"
                     onClick={() => setTab('plan')}
                   >
-                    Configure Plan
+                    Open plan
                   </button>
                 </div>
               </div>
