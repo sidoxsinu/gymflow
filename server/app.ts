@@ -172,9 +172,15 @@ export function createApp(options: AppOptions) {
   });
   app.post('/api/local/camera-pair', async (req, res) => {
     await gym.ensureReady(true);
-    const currentGymId = req.get('X-Gym-Id') || gym.gym()?.id;
-    if (!currentGymId || !isOwnerAuthorized(req, { analyzerToken: options.token, gymId: currentGymId }) || req.get('X-GymFlow-Local') !== '1') {
+    const ownerAccount = await gym.ownerFromRequest(req);
+    const currentGymId = req.get('X-Gym-Id') || ownerAccount?.gymId || gym.gym()?.id;
+    const ownerMatchesGym = Boolean(ownerAccount && (!ownerAccount.gymId || ownerAccount.gymId === currentGymId));
+    if (req.get('X-GymFlow-Local') !== '1' || (!ownerMatchesGym && !isOwnerAuthorized(req, { analyzerToken: options.token, gymId: currentGymId }))) {
       res.sendStatus(403);
+      return;
+    }
+    if (!currentGymId) {
+      res.status(400).json({ error: 'Create or select your gym first to pair another device.' });
       return;
     }
     const baseMember = publicMemberUrls(req.socket.localPort ?? 8787, req)[0];

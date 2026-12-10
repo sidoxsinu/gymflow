@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Equipment, Zone } from '../../../shared/domain.js';
 import { rectSchema } from '../../../shared/domain.js';
@@ -6,7 +6,6 @@ import type { Mode } from '../../../shared/api.js';
 import type { OwnerSession } from './session.js';
 import { LocalRecorder } from './LocalRecorder.js';
 import { EquipmentAssist } from './EquipmentAssist.js';
-import { ownerHeaders } from '../../app/gym-client.js';
 
 function fields(event: FormEvent<HTMLFormElement>) { event.preventDefault(); return new FormData(event.currentTarget); }
 export function OwnerSetup({ session }: { session: OwnerSession }) {
@@ -17,47 +16,91 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
   const [file, setFile] = useState<File | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [cameraPair, setCameraPair] = useState<{ pairUrl: string; qrSvgUrl: string } | null>(null);
+  const [cameraPairBusy, setCameraPairBusy] = useState(false);
+  const [cameraPairError, setCameraPairError] = useState<string | null>(null);
   const [showCctvInfo, setShowCctvInfo] = useState(false);
   const [showAddEquipment, setShowAddEquipment] = useState(false);
+  const [dialogCameraId, setDialogCameraId] = useState<string | null>(null);
   const [equipmentChoice, setEquipmentChoice] = useState('new');
   const [newEquipmentName, setNewEquipmentName] = useState('');
+  const [newEquipmentLocation, setNewEquipmentLocation] = useState('');
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const addEquipmentDialogRef = useRef<HTMLDialogElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const pressedOutsideRef = useRef(false);
   const selected = session.selectedCameraId;
   function setSelection(id: string) { session.selectedCameraId = id || null; session.notify(); }
   useEffect(() => {
     const handleAddEquipment = (event: Event) => {
       const cameraId = (event as CustomEvent<unknown>).detail;
-      if (typeof cameraId === 'string') session.selectedCameraId = cameraId;
-      setEquipmentChoice(session.config.equipment[0]?.id ?? 'new');
+      const resolvedCameraId = typeof cameraId === 'string'
+        ? cameraId
+        : (session.selectedCameraId ?? session.config.cameras[0]?.id ?? null);
+      if (resolvedCameraId) session.selectedCameraId = resolvedCameraId;
+      setDialogCameraId(resolvedCameraId);
+      setEquipmentChoice('new');
       setNewEquipmentName('');
+      setNewEquipmentLocation('');
+      setDialogError(null);
       setShowAddEquipment(true);
-      session.setupOpen = true;
       session.notify();
     };
     window.addEventListener('gymflow:add-equipment', handleAddEquipment);
     return () => window.removeEventListener('gymflow:add-equipment', handleAddEquipment);
   }, [session]);
-  function chooseEquipment() {
+  useEffect(() => {
+    const dialog = addEquipmentDialogRef.current;
+    if (!dialog) return;
+    if (showAddEquipment) {
+      if (!dialog.open) {
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+      }
+      requestAnimationFrame(() => nameInputRef.current?.focus());
+    } else if (dialog.open) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+    }
+  }, [showAddEquipment]);
+  function submitAddEquipment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (equipmentChoice === 'new') {
       const trimmed = newEquipmentName.trim();
-      if (!trimmed) { setLocalError('Enter an equipment name first.'); return; }
-      const equipment: Equipment = { id: `M-${crypto.randomUUID()}`, name: trimmed, category: 'strength' };
+      if (!trimmed) { setDialogError('Enter an equipment name first.'); return; }
+      const id = `M-${crypto.randomUUID()}`;
+      const location = newEquipmentLocation.trim();
+      const equipment: Equipment = { id, name: trimmed, category: 'strength', ...(location ? { location } : {}) };
       session.updateConfig({ ...session.config, equipment: [...session.config.equipment, equipment] });
-      session.selectedEquipmentId = equipment.id;
+      if (!session.config.equipment.some((item) => item.id === id)) {
+        setDialogError(session.error ?? 'Could not add equipment. Check the name and try again.');
+        return;
+      }
+      session.selectedEquipmentId = id;
     } else {
       session.selectedEquipmentId = equipmentChoice;
     }
-    setLocalError(null);
+    if (dialogCameraId) session.selectedCameraId = dialogCameraId;
+    setDialogError(null);
     setShowAddEquipment(false);
     session.notify();
   }
   function requestCameraPair() {
     setLocalError(null);
-    void fetch('/api/local/camera-pair', { method: 'POST', headers: ownerHeaders() })
+    setCameraPairError(null);
+    setCameraPairBusy(true);
+    void fetch('/api/local/camera-pair', { method: 'POST', headers: session.getAnalyzerHeaders() })
       .then(async (res) => {
-        if (!res.ok) throw new Error('Connect as gym owner first to pair another device.');
+        if (!res.ok) {
+          const payload = await res.json().catch(() => null) as { error?: string } | null;
+          throw new Error(payload?.error || 'Connect as gym owner first to pair another device.');
+        }
         setCameraPair(await res.json() as { pairUrl: string; qrSvgUrl: string });
       })
-      .catch((err: Error) => setLocalError(err.message));
+      .catch((err: Error) => {
+        setCameraPairError(err.message);
+        setLocalError(err.message);
+      })
+      .finally(() => setCameraPairBusy(false));
   }
   const cameraReady = session.config.cameras.length > 0;
   const equipmentReady = session.config.equipment.length > 0;
@@ -94,19 +137,14 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
           </article>
           <article className="gf-camera-choice">
             <div><strong>Another device</strong><p>Pair a phone, tablet, or laptop as a camera.</p></div>
-            <button type="button" className="gf-btn gf-btn--secondary" onClick={requestCameraPair}>Show pairing QR</button>
+            <button type="button" className="gf-btn gf-btn--secondary" disabled={cameraPairBusy} onClick={requestCameraPair}>{cameraPairBusy ? 'Creating QR…' : 'Show pairing QR'}</button>
+            {cameraPairError && <p role="alert" className="gf-hint" style={{ color: 'var(--occupied)', margin: 0 }}>{cameraPairError}</p>}
           </article>
         </div>
         {cameraPair && <div className="gf-member-pairing gf-camera-pairing" style={{ marginTop: 12 }}>
           <div><strong>Scan with the other device</strong><p className="gf-hint">Keep this page open while the paired device sends live station status.</p><p><a href={cameraPair.pairUrl} target="_blank" rel="noreferrer">Open pairing link</a></p></div>
           <img width="144" height="144" src={cameraPair.qrSvgUrl} alt="Scan to pair another device" />
         </div>}
-        {showAddEquipment && <section className="gf-add-equipment-panel" aria-labelledby="gf-add-equipment-title">
-          <div className="gf-setup-heading"><div><h4 id="gf-add-equipment-title">Mark equipment</h4><p className="gf-hint">Choose an existing item or write a new name, then drag over it on the live view.</p></div><button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={() => setShowAddEquipment(false)}>Close</button></div>
-          <label>Equipment<select value={equipmentChoice} onChange={(event) => setEquipmentChoice(event.target.value)}><option value="new">New equipment</option>{session.config.equipment.map((equipment) => <option key={equipment.id} value={equipment.id}>{equipment.name}</option>)}</select></label>
-          {equipmentChoice === 'new' && <label>Name<input value={newEquipmentName} onChange={(event) => setNewEquipmentName(event.target.value)} placeholder="e.g. Squat rack" maxLength={120} /></label>}
-          <button type="button" className="gf-btn gf-btn--primary" onClick={chooseEquipment}>{equipmentChoice === 'new' ? 'Add and mark position' : 'Use and mark position'}</button>
-        </section>}
         {session.config.cameras.length > 0 && <div className="gf-form-row gf-camera-equipment-picker">
           <label>Camera view<select value={selected ?? session.config.cameras[0]?.id ?? ''} onChange={(event) => setSelection(event.target.value)}>{session.config.cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name}</option>)}</select></label>
           <label>Station to map<select value={session.selectedEquipmentId ?? ''} onChange={(event) => { session.selectedEquipmentId = event.target.value || null; session.notify(); }}><option value="">Select a station</option>{session.config.equipment.map((equipment) => <option key={equipment.id} value={equipment.id}>{equipment.name}</option>)}</select></label>
@@ -180,6 +218,76 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
       </details>
       <details className="gf-advanced-tools"><summary>Advanced diagnostics</summary><p className="gf-hint">Internal identifiers and relay credentials stay out of the normal owner workflow. Use this only when troubleshooting a local installation.</p><InlineConfirm label="Clear local workspace" consequence="Stop all sources and clear this device's equipment, zones and session metrics?" onConfirm={() => session.reset()} /></details>
     </>}
+    <dialog
+      ref={addEquipmentDialogRef}
+      className="gf-equipment-dialog"
+      aria-labelledby="gf-add-equipment-title"
+      {...({ closedby: 'any' } as Record<string, string>)}
+      onClose={() => { setShowAddEquipment(false); setDialogError(null); }}
+      onPointerDown={(event) => {
+        if (typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        pressedOutsideRef.current = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+      }}
+      onPointerUp={(event) => {
+        if (typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const outside = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+        if (pressedOutsideRef.current && outside) { setShowAddEquipment(false); setDialogError(null); }
+        pressedOutsideRef.current = false;
+      }}
+    >
+      <form className="gf-equipment-dialog__form" onSubmit={submitAddEquipment}>
+        <div className="gf-setup-heading">
+          <div>
+            <h1 id="gf-add-equipment-title">Add equipment</h1>
+            <p className="gf-hint">
+              {dialogCameraId
+                ? `Camera: ${session.config.cameras.find((item) => item.id === dialogCameraId)?.name ?? dialogCameraId}. `
+                : ''}
+              Add or pick a station, then drag over it on the camera preview.
+            </p>
+          </div>
+          <button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={() => { setShowAddEquipment(false); setDialogError(null); }}>Close</button>
+        </div>
+        <label>
+          Station
+          <select value={equipmentChoice} onChange={(event) => { setEquipmentChoice(event.target.value); setDialogError(null); }}>
+            <option value="new">New equipment</option>
+            {session.config.equipment.map((equipment) => <option key={equipment.id} value={equipment.id}>{equipment.name}</option>)}
+          </select>
+        </label>
+        {equipmentChoice === 'new' && (
+          <>
+            <label>
+              Equipment name
+              <input
+                ref={nameInputRef}
+                autoFocus
+                value={newEquipmentName}
+                onChange={(event) => setNewEquipmentName(event.target.value)}
+                placeholder="e.g. Squat rack"
+                maxLength={120}
+              />
+            </label>
+            <label>
+              Location (optional)
+              <input
+                value={newEquipmentLocation}
+                onChange={(event) => setNewEquipmentLocation(event.target.value)}
+                placeholder="e.g. Zone D"
+                maxLength={120}
+              />
+            </label>
+          </>
+        )}
+        {dialogError && <p className="gf-auth-error" role="alert">{dialogError}</p>}
+        <div className="gf-equipment-dialog__actions">
+          <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setShowAddEquipment(false); setDialogError(null); }}>Cancel</button>
+          <button type="submit" className="gf-btn gf-btn--primary">{equipmentChoice === 'new' ? 'Add and draw zone' : 'Use and draw zone'}</button>
+        </div>
+      </form>
+    </dialog>
   </div>;
 }
 function InlineConfirm({ label, consequence, onConfirm }: { label: string; consequence: string; onConfirm: () => void }) {
