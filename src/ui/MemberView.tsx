@@ -9,6 +9,7 @@ import {
   UserIcon,
 } from './icons.js';
 import { BrandWordmark, ConnectionPill, ModeNotice } from './components.js';
+import { ModalDialog, ToastStack, useToasts } from './feedback.js';
 import { MemberHomeTab } from './member/MemberHomeTab.js';
 import { MemberWorkoutTab } from './member/MemberWorkoutTab.js';
 import { MemberPlanTab } from './member/MemberPlanTab.js';
@@ -20,6 +21,8 @@ type MemberTab = 'home' | 'workout' | 'plan' | 'profile';
 export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) {
   const homeMode = props.plan?.mode === 'home' || (!props.plan && props.preferredMode === 'home');
   const [tab, setTabState] = useState<MemberTab>(props.initialTab ?? 'home');
+  const { toasts, pushToast, dismissToast } = useToasts();
+  const [guideOpen, setGuideOpen] = useState(false);
   function setTab(next: MemberTab) {
     setTabState(next);
     if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
@@ -50,6 +53,14 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
               <BrandWordmark />
               <div className="gf-member-header-right">
                 <>{homeMode ? <span className="gf-machine-meta">Home · local</span> : <ConnectionPill connection={props.connection} mode={props.mode} compact />}</>
+                <button
+                  type="button"
+                  className="gf-circle-icon-btn"
+                  aria-label="How GymFlow works"
+                  onClick={() => setGuideOpen(true)}
+                >
+                  ?
+                </button>
                 <button
                   type="button"
                   className="gf-circle-icon-btn"
@@ -115,15 +126,15 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
               connection={props.connection}
               nowMs={props.nowMs}
               homeSetup={props.homeSetup}
-              onLogInterval={props.onLogInterval}
-              onLogSet={props.onLogSet}
+              onLogInterval={props.onLogInterval ? (id) => { props.onLogInterval?.(id); pushToast('Interval recorded!'); } : undefined}
+              onLogSet={props.onLogSet ? (id, reps) => { props.onLogSet?.(id, reps); pushToast('Set logged!'); } : undefined}
               homeAlternatives={props.homeAlternatives}
               onSubstitute={props.onSubstitute}
               onRankAlternatives={props.onRankAlternatives}
               alternativeAdvice={props.alternativeAdvice}
-              onApplyReroute={props.onApplyReroute}
-              onStart={props.onStart}
-              onComplete={props.onComplete}
+              onApplyReroute={(proposalId) => { props.onApplyReroute(proposalId); pushToast('Workout reordered around busy equipment!'); }}
+              onStart={(id) => { props.onStart(id); pushToast('Exercise started', 'info'); }}
+              onComplete={(id) => { props.onComplete(id); pushToast('Exercise completed!'); }}
               onLock={props.onLock}
               onClearPlan={props.onClearPlan}
               onOpenPlan={() => setTab('plan')}
@@ -143,7 +154,7 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
               aiGeneration={props.aiGeneration}
               onGenerateAiPlan={props.onGenerateAiPlan}
               onPreviewBudgetChange={props.onPreviewBudgetChange}
-              onCreatePlan={props.onCreatePlan}
+              onCreatePlan={(input) => { props.onCreatePlan(input); pushToast('Workout plan ready!'); }}
               onClearPlan={props.onClearPlan}
               onPlanCreated={() => setTab('workout')}
             />
@@ -217,6 +228,19 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
           })}
         </nav>
       </div>
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      <ModalDialog
+        open={guideOpen}
+        title="How GymFlow Works"
+        subtitle="Your workout adapts automatically to live gym equipment."
+        onClose={() => setGuideOpen(false)}
+      >
+        <div className="gf-tour-list">
+          <div className="gf-tour-item"><span className="gf-tour-num">1</span><div><strong>Build or ask AI</strong><p>Pick a goal or describe your focus in Plan (e.g. "30m chest &amp; arms").</p></div></div>
+          <div className="gf-tour-item"><span className="gf-tour-num">2</span><div><strong>Adapt with one tap</strong><p>When a machine turns Occupied, tap Apply Change to jump to an open station.</p></div></div>
+          <div className="gf-tour-item"><span className="gf-tour-num">3</span><div><strong>Track sets &amp; rest</strong><p>Log reps and follow built-in rest timers; completed sessions save to History.</p></div></div>
+        </div>
+      </ModalDialog>
     </div>
   );
 }

@@ -1,70 +1,192 @@
-import { BrandWordmark } from '../ui/components.js';
-import { CameraIcon, ChevronRightIcon, DumbbellIcon, HomeIcon, PlayIcon } from '../ui/icons.js';
+import { useEffect, useState } from 'react';
+import { useGym } from './gym-client.js';
+import { BrandWordmark, StatusPill } from '../ui/components.js';
+import { ModalDialog, ToastStack, useToasts } from '../ui/feedback.js';
+import { CameraIcon, CheckIcon, ChevronRightIcon, DumbbellIcon, HomeIcon, PlayIcon, SwapIcon } from '../ui/icons.js';
 import '../ui/ui.css';
 
 export default function LandingPage({ onNavigate }: { onNavigate: (path: string) => void }) {
+  const { gym, loaded } = useGym();
+  const { toasts, pushToast, dismissToast } = useToasts();
+  const [benchBusy, setBenchBusy] = useState(true);
+  const [rerouted, setRerouted] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setBenchBusy((prev) => {
+        if (prev) setRerouted(false);
+        return !prev;
+      });
+    }, 5500);
+    return () => clearInterval(timer);
+  }, []);
+
+  function toggleSim() {
+    const next = !benchBusy;
+    setBenchBusy(next);
+    setRerouted(false);
+    pushToast(next ? 'Bench Press occupied — reroute ready!' : 'Bench Press is free again', next ? 'info' : 'success');
+  }
+
+  function applySimReroute() {
+    setRerouted(true);
+    pushToast('Workout adapted — Cable Row moved to #1');
+  }
+
   return (
     <div className="gf-landing">
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      <ModalDialog
+        open={helpOpen}
+        title="How GymFlow Works"
+        subtitle="Three connected steps — zero waiting on the gym floor."
+        onClose={() => setHelpOpen(false)}
+      >
+        <div className="gf-tour-list">
+          <div className="gf-tour-item">
+            <span className="gf-tour-num">1</span>
+            <div>
+              <strong>Cameras check stations privately</strong>
+              <p>Any webcam, USB camera, or paired phone detects whether a station is free or occupied locally in the browser.</p>
+            </div>
+          </div>
+          <div className="gf-tour-item">
+            <span className="gf-tour-num">2</span>
+            <div>
+              <strong>Scan the gym QR on your phone</strong>
+              <p>Members scan once to see live availability across every registered machine.</p>
+            </div>
+          </div>
+          <div className="gf-tour-item">
+            <span className="gf-tour-num">3</span>
+            <div>
+              <strong>One-tap adaptive rerouting</strong>
+              <p>If your next machine is busy, GymFlow suggests the best available movement next while keeping your progress intact.</p>
+            </div>
+          </div>
+        </div>
+        <div style={{ marginTop: 16, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="gf-btn gf-btn--primary" onClick={() => { setHelpOpen(false); onNavigate('/demo'); }}>
+            Launch Interactive Demo
+          </button>
+          <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setHelpOpen(false)}>
+            Got it
+          </button>
+        </div>
+      </ModalDialog>
+
       <header className="gf-landing-header">
-        <BrandWordmark subtitle="Smart Gym Operations" />
+        <BrandWordmark subtitle="Smart Gym Routing" />
         <nav className="gf-landing-nav" aria-label="Primary navigation">
+          <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setHelpOpen(true)}>
+            How it works
+          </button>
           <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/exercises')}>
             Exercises
           </button>
           <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/owner')}>
             Owner Console
           </button>
-              <button type="button" className="gf-btn gf-btn--primary gf-btn--sm" onClick={() => onNavigate('/workout')}>
+          <button type="button" className="gf-btn gf-btn--primary gf-btn--sm" onClick={() => onNavigate('/workout')}>
             Member App
           </button>
         </nav>
       </header>
 
       <main className="gf-landing-main">
-        <section className="gf-landing-hero" aria-labelledby="gf-landing-title">
+        <section className="gf-landing-hero gf-landing-hero--split gf-anim-in" aria-labelledby="gf-landing-title">
           <div className="gf-landing-hero-copy">
-            <span className="gf-eyebrow">LIVE EQUIPMENT INTELLIGENCE</span>
-            <h1 id="gf-landing-title">Adaptive workouts built around real gym availability.</h1>
+            <span className="gf-eyebrow">LIVE EQUIPMENT AVAILABILITY</span>
+            <h1 id="gf-landing-title">Never wait for a gym machine again.</h1>
             <p className="gf-landing-lead">
-              GymFlow pairs privacy-first camera occupancy detection with adaptive member routing so athletes skip busy machines and gym owners see measured station demand.
+              GymFlow sees which stations are free in real time and automatically adapts your workout order—so you keep moving instead of standing around.
             </p>
             <div className="gf-landing-cta-row">
-              <button type="button" className="gf-btn gf-btn--primary" onClick={() => onNavigate('/owner')}>
+              <button type="button" className="gf-btn gf-btn--primary" onClick={() => onNavigate('/demo')}>
                 <PlayIcon size={16} />
-                <span>Set up your gym</span>
+                <span>Try Live Simulator</span>
+              </button>
+              <button type="button" className="gf-btn gf-btn--secondary" onClick={() => onNavigate(gym ? `/workout?join=${gym.joinCode}` : '/workout')}>
+                <span>{gym ? `Join ${gym.name}` : 'Open Member App'}</span>
+                <ChevronRightIcon size={16} />
               </button>
             </div>
-            <p className="gf-landing-status" role="status">Create a gym, connect a camera, and invite members with a secure QR link.</p>
+            <p className="gf-landing-status" role="status">
+              {loaded && gym ? `Connected to ${gym.name} · Ready to join or explore.` : 'Try the interactive simulator with zero setup.'}
+            </p>
+          </div>
+
+          <div className="gf-hero-sim" aria-label="Interactive product preview">
+            <div className="gf-hero-sim-head">
+              <strong>Live Floor Preview</strong>
+              <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={toggleSim}>
+                {benchBusy ? 'Free Bench Press' : 'Occupy Bench Press'}
+              </button>
+            </div>
+
+            <div className="gf-hero-sim-stations">
+              <div className={`gf-hero-sim-tile ${benchBusy ? 'is-busy' : 'is-free'}`}>
+                <span>Bench Press</span>
+                <StatusPill status={benchBusy ? 'occupied' : 'available'} />
+              </div>
+              <div className="gf-hero-sim-tile is-free">
+                <span>Cable Row</span>
+                <StatusPill status="available" />
+              </div>
+            </div>
+
+            <div className="gf-hero-sim-queue">
+              <span className="gf-card-sub">Member Next Exercise</span>
+              {benchBusy && !rerouted ? (
+                <div className="gf-hero-reroute gf-anim-pop">
+                  <div className="gf-hero-reroute-copy">
+                    <SwapIcon size={16} />
+                    <div>
+                      <strong>Bench Press is occupied</strong>
+                      <p>Switch to <b>Cable Row</b> now and do Bench Press next.</p>
+                    </div>
+                  </div>
+                  <button type="button" className="gf-btn gf-btn--primary gf-btn--sm" onClick={applySimReroute}>
+                    Apply Change
+                  </button>
+                </div>
+              ) : (
+                <div className="gf-hero-active-move gf-anim-pop">
+                  <span className="gf-toast-icon" aria-hidden="true"><CheckIcon size={14} /></span>
+                  <div>
+                    <strong>{rerouted ? 'Cable Row · Active now' : 'Bench Press · Ready now'}</strong>
+                    <p>{rerouted ? 'Skipped the line · saved ~6 min waiting' : 'Station confirmed free by camera'}</p>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </section>
 
         <section className="gf-landing-grid" aria-label="Choose your workspace">
-          <article className="gf-landing-card">
+          <article className="gf-landing-card gf-anim-in">
             <div className="gf-landing-card-top">
               <span className="gf-icon-badge" aria-hidden="true"><DumbbellIcon size={18} /></span>
-              <span className="gf-inline-tag">Member</span>
+              <span className="gf-inline-tag">For Lifters</span>
             </div>
             <h2>Gym Member</h2>
-            <p>
-              Scan your gym QR code or join in seconds, see live station availability, auto-reroute around occupied machines, and track sets &amp; rest timers.
-            </p>
+            <p>Join via QR, generate AI workouts around open equipment, and track sets &amp; rest timers.</p>
             <div className="gf-landing-card-actions">
-              <button type="button" className="gf-btn gf-btn--primary gf-btn--full" onClick={() => onNavigate('/workout')}>
+              <button type="button" className="gf-btn gf-btn--primary gf-btn--full" onClick={() => onNavigate(gym ? `/workout?join=${gym.joinCode}` : '/workout')}>
                 <span>Open Member App</span>
                 <ChevronRightIcon size={16} />
               </button>
             </div>
           </article>
 
-          <article className="gf-landing-card">
+          <article className="gf-landing-card gf-anim-in">
             <div className="gf-landing-card-top">
               <span className="gf-icon-badge" aria-hidden="true"><CameraIcon size={18} /></span>
-              <span className="gf-inline-tag">Operator</span>
+              <span className="gf-inline-tag">For Gyms</span>
             </div>
             <h2>Gym Owner</h2>
-            <p>
-              Monitor stations over HTTPS with local COCO-SSD person detection, map equipment zones, scan equipment photos with AI, and share member QR links.
-            </p>
+            <p>Connect any camera, scan gym equipment with AI, share member QR codes, and view utilization.</p>
             <div className="gf-landing-card-actions">
               <button type="button" className="gf-btn gf-btn--secondary gf-btn--full" onClick={() => onNavigate('/owner')}>
                 <span>Open Owner Console</span>
@@ -73,15 +195,13 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
             </div>
           </article>
 
-          <article className="gf-landing-card">
+          <article className="gf-landing-card gf-anim-in">
             <div className="gf-landing-card-top">
               <span className="gf-icon-badge" aria-hidden="true"><HomeIcon size={18} /></span>
-              <span className="gf-inline-tag">Zero CCTV</span>
+              <span className="gf-inline-tag">At Home</span>
             </div>
             <h2>Home Workout</h2>
-            <p>
-              Generate adaptive routines tailored to your bodyweight, dumbbells, bands, and floor space — complete with curated substitutions and progress tracking.
-            </p>
+            <p>Build adaptive routines from your dumbbells, bands, mat, and space with zero gym required.</p>
             <div className="gf-landing-card-actions">
               <button type="button" className="gf-btn gf-btn--secondary gf-btn--full" onClick={() => onNavigate('/home')}>
                 <span>Start Home Workout</span>
@@ -89,30 +209,6 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
               </button>
             </div>
           </article>
-        </section>
-
-        <section className="gf-landing-steps" aria-label="How GymFlow works">
-          <div className="gf-landing-step">
-            <span className="gf-num">01</span>
-            <div>
-              <strong>Connect your camera</strong>
-              <p>Start in Owner Console and map the stations your members use.</p>
-            </div>
-          </div>
-          <div className="gf-landing-step">
-            <span className="gf-num">02</span>
-            <div>
-              <strong>Live occupancy stays honest</strong>
-              <p>Unknown or obstructed views never fake availability; only confirmed free stations turn green.</p>
-            </div>
-          </div>
-          <div className="gf-landing-step">
-            <span className="gf-num">03</span>
-            <div>
-              <strong>One-tap workout rerouting</strong>
-              <p>Pending exercises reorder safely around busy stations while keeping logged sets and rest intact.</p>
-            </div>
-          </div>
         </section>
       </main>
     </div>
