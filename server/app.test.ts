@@ -65,6 +65,11 @@ describe('actual HTTP and SSE plumbing', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(response.headers.has('access-control-allow-origin')).toBe(false);
     expect(await response.json()).toMatchObject({ token, memberUrls: expect.any(Array) });
+    const urlsResponse = await fetch(`${base}/api/local/member-urls`);
+    expect(urlsResponse.status).toBe(200);
+    expect(await urlsResponse.json()).toMatchObject({ memberUrls: expect.any(Array) });
+    expect((await fetch(`${base}/api/local/member-urls`, { headers: { Origin: 'http://evil.example' } })).status).toBe(403);
+    expect((await fetch(`${base}/api/local/member-urls`, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status).toBe(403);
     expect((await fetch(`${base}/api/local/member-qr.svg?url=https://evil.example`)).status).toBe(400);
     expect((await post(base, payload(), '')).status).toBe(401);
     expect(JSON.stringify(await (await fetch(`${base}/api/snapshot`)).json())).not.toContain(token);
