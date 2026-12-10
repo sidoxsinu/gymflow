@@ -102,7 +102,7 @@ export function MemberHomeTab({
   }
 
   const primaryLabel = !plan
-    ? 'Create Workout Plan'
+    ? 'Create plan'
     : allCompleted
       ? 'Plan New Workout'
       : inProgress

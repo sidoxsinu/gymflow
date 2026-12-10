@@ -23,7 +23,7 @@ export function FitnessProfileForm({ profile = defaultProfile, machines, onSave,
     <label>Experience<select name="level" defaultValue={profile.level}><option value="beginner">Starting out</option><option value="intermediate">Regular training</option><option value="advanced">Experienced</option></select></label>
     <label>Time available (minutes)<input name="timeBudgetMinutes" type="number" min="5" max="240" step="1" defaultValue={profile.timeBudgetMinutes} required /></label>
     {machines.length > 0 && <fieldset><legend>Favourite equipment <small>Optional — leave blank for all</small></legend><div className="gf-equipment-choices">{machines.map((machine) => <label key={machine.id}><input type="checkbox" name="equipment" value={machine.id} defaultChecked={profile.preferredEquipmentIds.includes(machine.id)} />{machine.name}</label>)}</div></fieldset>}
-    <p className="gf-form-note">No email, password or camera access needed. Gym profiles stay on this local server; home-only profiles stay in your browser.</p>
+    <p className="gf-form-note">No password or camera needed.</p>
     <button className="gf-btn gf-btn--primary" disabled={busy}>{busy ? 'Saving…' : submitLabel}</button>
     {message && <p role="status">{message}</p>}
   </form>;
