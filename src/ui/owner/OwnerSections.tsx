@@ -1,0 +1,763 @@
+import { useState } from 'react';
+import type { MachineStatus, PublicMachine } from '../../../shared/api.js';
+import type { EquipmentEvent, ObservedUtilization } from '../../../shared/domain.js';
+import type { CameraViewModel } from '../../../shared/views.js';
+import type { OwnerSummary } from '../format.js';
+import {
+  formatAgeMs,
+  formatClockTime,
+  modeLabel,
+  statusLabel,
+} from '../format.js';
+import {
+  ActivityIcon,
+  AlertIcon,
+  BellIcon,
+  CameraIcon,
+  ChartIcon,
+  ChevronRightIcon,
+  DumbbellIcon,
+  EquipmentGlyph,
+  LayersIcon,
+  PlusIcon,
+  SlidersIcon,
+  SwapIcon,
+  TrashIcon,
+} from '../icons.js';
+import { StatusPill } from '../components.js';
+
+export function CameraGridCard({
+  cameras,
+  onAddCamera,
+  onEditZones,
+  onRemoveCamera,
+}: {
+  cameras: CameraViewModel[];
+  onAddCamera: () => void;
+  onEditZones: (cameraId: string) => void;
+  onRemoveCamera: (cameraId: string) => void;
+}) {
+  const [filter, setFilter] = useState<string>('all');
+  const visibleCameras =
+    filter === 'all' ? cameras : cameras.filter((camera) => camera.id === filter);
+
+  return (
+    <section className="gf-card gf-card--cameras" aria-labelledby="gf-cameras-heading">
+      <div className="gf-card-head">
+        <div className="gf-card-title-group">
+          <span className="gf-icon-badge" aria-hidden="true">
+            <CameraIcon size={18} />
+          </span>
+          <div>
+            <div className="gf-title-row">
+              <h2 id="gf-cameras-heading">Live Camera Analysis</h2>
+              <span className="gf-inline-tag">
+                <span className="gf-dot" aria-hidden="true" />
+                {cameras.filter((c) => c.health === 'online').length} active
+              </span>
+            </div>
+            <p className="gf-card-sub">
+              Local person detection and zone occupancy across configured camera views.
+            </p>
+          </div>
+        </div>
+        <div className="gf-card-actions">
+          {cameras.length > 1 && (
+            <div className="gf-filter-pills" role="group" aria-label="Filter cameras">
+              <button
+                type="button"
+                className={`gf-pill-tab ${filter === 'all' ? 'is-active' : ''}`}
+                aria-pressed={filter === 'all'}
+                onClick={() => setFilter('all')}
+              >
+                All Views
+              </button>
+              {cameras.map((cam) => (
+                <button
+                  key={cam.id}
+                  type="button"
+                  className={`gf-pill-tab ${filter === cam.id ? 'is-active' : ''}`}
+                  aria-pressed={filter === cam.id}
+                  onClick={() => setFilter(cam.id)}
+                >
+                  {cam.name}
+                </button>
+              ))}
+            </div>
+          )}
+          <button type="button" className="gf-btn gf-btn--secondary" onClick={onAddCamera}>
+            <PlusIcon size={16} />
+            <span>Add Camera</span>
+          </button>
+        </div>
+      </div>
+
+      {visibleCameras.length === 0 ? (
+        <div className="gf-empty-box">
+          <CameraIcon size={24} />
+          <p className="gf-empty-title">No camera sources running</p>
+          <p className="gf-empty-desc">
+            Video stays on this Mac. Add a local webcam or a labeled prerecorded video in
+            setup to run person detection and zone mapping.
+          </p>
+          <button type="button" className="gf-btn gf-btn--primary" onClick={onAddCamera}>
+            <PlusIcon size={16} />
+            <span>Configure Camera Source</span>
+          </button>
+        </div>
+      ) : (
+        <div
+          className={`gf-camera-grid ${visibleCameras.length === 1 ? 'gf-camera-grid--single' : ''}`}
+        >
+          {visibleCameras.map((camera) => (
+            <article key={camera.id} className="gf-camera-panel">
+              <div className="gf-camera-top">
+                <div className="gf-camera-ident">
+                  <CameraIcon size={15} />
+                  <strong>{camera.name}</strong>
+                  <span className="gf-source-chip">{camera.mode.toUpperCase()}</span>
+                </div>
+                <span className={`gf-health-tag gf-health-tag--${camera.health}`}>
+                  <span className="gf-dot" aria-hidden="true" />
+                  {camera.health}
+                </span>
+              </div>
+
+              <div className="gf-camera-slot">{camera.preview}</div>
+
+              {camera.error && (
+                <p className="gf-inline-alert" role="alert">
+                  <AlertIcon size={15} />
+                  <span>{camera.error}</span>
+                </p>
+              )}
+
+              <div className="gf-camera-foot">
+                <div className="gf-camera-meta">
+                  <span>{camera.zoneIds.length} zones</span>
+                  <span>
+                    {camera.inferenceFps !== null
+                      ? `${camera.inferenceFps.toFixed(1)} FPS`
+                      : 'FPS —'}
+                  </span>
+                  <span>Frame: {formatAgeMs(camera.lastFrameAgeMs)}</span>
+                </div>
+                <div className="gf-camera-btns">
+                  <button
+                    type="button"
+                    className="gf-btn gf-btn--xs gf-btn--ghost"
+                    onClick={() => onEditZones(camera.id)}
+                  >
+                    <SlidersIcon size={15} />
+                    <span>Edit Zones</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="gf-btn gf-btn--xs gf-btn--ghost gf-btn--danger"
+                    aria-label={`Remove camera ${camera.name}`}
+                    onClick={() => onRemoveCamera(camera.id)}
+                  >
+                    <TrashIcon size={15} />
+                    <span>Remove</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function EquipmentStatusCard({
+  machines,
+  utilization,
+  expandedAll = false,
+  onViewAll,
+  onSelectEquipment,
+  onManualReport,
+}: {
+  machines: PublicMachine[];
+  utilization: ObservedUtilization[];
+  expandedAll?: boolean;
+  onViewAll?: () => void;
+  onSelectEquipment: (equipmentId: string) => void;
+  onManualReport: (equipmentId: string, status: Exclude<MachineStatus, 'unknown'>) => void;
+}) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const utilById = new Map(utilization.map((u) => [u.equipmentId, u]));
+
+  return (
+    <section className="gf-card gf-card--equipment" aria-labelledby="gf-equipment-heading">
+      <div className="gf-card-head">
+        <div className="gf-card-title-group">
+          <span className="gf-icon-badge" aria-hidden="true">
+            <DumbbellIcon size={18} />
+          </span>
+          <div>
+            <h2 id="gf-equipment-heading">Equipment Status</h2>
+            <p className="gf-card-sub">
+              Canonical status per physical machine ({machines.length} unique).
+            </p>
+          </div>
+        </div>
+        {onViewAll && (
+          <button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={onViewAll}>
+            <span>View All</span>
+            <ChevronRightIcon size={15} />
+          </button>
+        )}
+      </div>
+
+      {machines.length === 0 ? (
+        <div className="gf-empty-box gf-empty-box--compact">
+          <p className="gf-empty-title">No equipment registered</p>
+          <p className="gf-empty-desc">
+            Register machines in setup to track fused status and utilization.
+          </p>
+        </div>
+      ) : expandedAll ? (
+        <div className="gf-table-region" tabIndex={0} role="region" aria-label="Equipment status table">
+          <table className="gf-table">
+            <thead>
+              <tr>
+                <th scope="col">Machine</th>
+                <th scope="col">Status</th>
+                <th scope="col">Source</th>
+                <th scope="col">Observed</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {machines.map((machine) => {
+                const util = utilById.get(machine.id);
+                return (
+                  <tr key={machine.id}>
+                    <th scope="row">
+                      <div className="gf-table-machine">
+                        <EquipmentGlyph name={machine.name} size={18} />
+                        <div>
+                          <div className="gf-machine-name">{machine.name}</div>
+                          <div className="gf-machine-meta">
+                            {machine.id}
+                            {machine.location ? ` · ${machine.location}` : ''}
+                          </div>
+                        </div>
+                      </div>
+                    </th>
+                    <td>
+                      <StatusPill status={machine.status} />
+                      <div className="gf-table-reason">{machine.reason}</div>
+                    </td>
+                    <td>
+                      <span className="gf-meta-mono">{machine.source}</span>
+                      <div className="gf-machine-meta">
+                        {formatAgeMs(machine.lastObservedAgeMs)}
+                      </div>
+                    </td>
+                    <td className="gf-num">
+                      {util && util.utilization !== null
+                        ? `${Math.round(util.utilization * 100)}% (${Math.round(util.knownSeconds)}s)`
+                        : '—'}
+                    </td>
+                    <td>
+                      <div className="gf-row-actions">
+                        <button
+                          type="button"
+                          className="gf-btn gf-btn--xs"
+                          onClick={() => onManualReport(machine.id, 'available')}
+                        >
+                          Mark Available
+                        </button>
+                        <button
+                          type="button"
+                          className="gf-btn gf-btn--xs"
+                          onClick={() => onManualReport(machine.id, 'occupied')}
+                        >
+                          Mark Occupied
+                        </button>
+                        <button
+                          type="button"
+                          className="gf-btn gf-btn--xs gf-btn--ghost"
+                          onClick={() => onSelectEquipment(machine.id)}
+                        >
+                          Map Zone
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <ul className="gf-equip-list">
+          {machines.map((machine) => {
+            const isOpen = expandedId === machine.id;
+            const util = utilById.get(machine.id);
+            return (
+              <li key={machine.id} className="gf-equip-item">
+                <button
+                  type="button"
+                  className="gf-equip-row"
+                  aria-expanded={isOpen}
+                  onClick={() => setExpandedId(isOpen ? null : machine.id)}
+                >
+                  <span className="gf-equip-left">
+                    <span className="gf-equip-glyph">
+                      <EquipmentGlyph name={machine.name} size={18} />
+                    </span>
+                    <span className="gf-equip-text">
+                      <span className="gf-machine-name">{machine.name}</span>
+                      <span className="gf-machine-meta">
+                        {machine.id}
+                        {machine.location ? ` · ${machine.location}` : ''}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="gf-equip-right">
+                    <StatusPill status={machine.status} />
+                    <ChevronRightIcon
+                      size={16}
+                      className={`gf-chevron ${isOpen ? 'is-open' : ''}`}
+                    />
+                  </span>
+                </button>
+
+                {isOpen && (
+                  <div className="gf-equip-detail">
+                    <p className="gf-detail-reason">{machine.reason}</p>
+                    <dl className="gf-detail-grid">
+                      <div>
+                        <dt>Source</dt>
+                        <dd>{machine.source}</dd>
+                      </div>
+                      <div>
+                        <dt>Evidence age</dt>
+                        <dd>{formatAgeMs(machine.lastObservedAgeMs)}</dd>
+                      </div>
+                      <div>
+                        <dt>Conflict</dt>
+                        <dd>{machine.conflict ? 'Yes (held Unknown)' : 'None'}</dd>
+                      </div>
+                      <div>
+                        <dt>Observed usage</dt>
+                        <dd>
+                          {util && util.utilization !== null
+                            ? `${Math.round(util.utilization * 100)}% (${Math.round(util.occupiedSeconds)}s / ${Math.round(util.knownSeconds)}s)`
+                            : 'No samples'}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="gf-row-actions">
+                      <button
+                        type="button"
+                        className="gf-btn gf-btn--xs"
+                        onClick={() => onManualReport(machine.id, 'available')}
+                      >
+                        Report Available
+                      </button>
+                      <button
+                        type="button"
+                        className="gf-btn gf-btn--xs"
+                        onClick={() => onManualReport(machine.id, 'occupied')}
+                      >
+                        Report Occupied
+                      </button>
+                      <button
+                        type="button"
+                        className="gf-btn gf-btn--xs gf-btn--ghost"
+                        onClick={() => onSelectEquipment(machine.id)}
+                      >
+                        Map Zone
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function EventsCard({
+  events,
+  machines,
+  limit = 6,
+  onViewAll,
+}: {
+  events: EquipmentEvent[];
+  machines: PublicMachine[];
+  limit?: number;
+  onViewAll?: () => void;
+}) {
+  const machineName = new Map(machines.map((m) => [m.id, m.name]));
+  const sorted = [...events].sort((a, b) => b.atMs - a.atMs).slice(0, limit);
+
+  return (
+    <section className="gf-card" aria-labelledby="gf-events-heading">
+      <div className="gf-card-head">
+        <div className="gf-card-title-group">
+          <span className="gf-icon-badge" aria-hidden="true">
+            <SwapIcon size={18} />
+          </span>
+          <div>
+            <h2 id="gf-events-heading">Equipment Transitions</h2>
+            <p className="gf-card-sub">
+              Measured status changes logged locally this session.
+            </p>
+          </div>
+        </div>
+        {onViewAll && events.length > 0 && (
+          <button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={onViewAll}>
+            <span>View All</span>
+            <ChevronRightIcon size={15} />
+          </button>
+        )}
+      </div>
+
+      {sorted.length === 0 ? (
+        <div className="gf-empty-box gf-empty-box--compact">
+          <p className="gf-empty-title">No status transitions yet</p>
+          <p className="gf-empty-desc">
+            Member workout routing runs locally on each iPhone; equipment state changes
+            appear here as camera or manual evidence updates.
+          </p>
+        </div>
+      ) : (
+        <ul className="gf-event-list">
+          {sorted.map((event) => (
+            <li key={event.id} className="gf-event-row">
+              <div className="gf-event-main">
+                <div className="gf-event-machine">
+                  <ActivityIcon size={15} />
+                  <strong>{machineName.get(event.equipmentId) ?? event.equipmentId}</strong>
+                  <span className="gf-machine-meta">{event.equipmentId}</span>
+                </div>
+                <div className="gf-event-transition">
+                  <span className={`gf-mini-status gf-mini-status--${event.previous}`}>
+                    {statusLabel(event.previous)}
+                  </span>
+                  <span aria-hidden="true">→</span>
+                  <span className={`gf-mini-status gf-mini-status--${event.status}`}>
+                    {statusLabel(event.status)}
+                  </span>
+                </div>
+                <p className="gf-event-reason">{event.reason}</p>
+              </div>
+              <div className="gf-event-time">
+                <span className="gf-num">{formatClockTime(event.atMs)}</span>
+                <span className="gf-machine-meta">{modeLabel(event.mode)}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function AnalyticsCard({
+  machines,
+  utilization,
+  summary,
+}: {
+  machines: PublicMachine[];
+  utilization: ObservedUtilization[];
+  summary: OwnerSummary;
+}) {
+  const machineMap = new Map(machines.map((m) => [m.id, m]));
+  const hasSamples = utilization.some((u) => u.knownSeconds > 0 || u.unknownSeconds > 0);
+
+  return (
+    <section className="gf-card" aria-labelledby="gf-analytics-heading">
+      <div className="gf-card-head">
+        <div className="gf-card-title-group">
+          <span className="gf-icon-badge" aria-hidden="true">
+            <ChartIcon size={18} />
+          </span>
+          <div>
+            <h2 id="gf-analytics-heading">Owner Analytics</h2>
+            <p className="gf-card-sub">
+              Measured utilization (occupied / known seconds) and observation coverage.
+            </p>
+          </div>
+        </div>
+        <span className="gf-inline-tag">Session Measured</span>
+      </div>
+
+      {!hasSamples ? (
+        <div className="gf-empty-box gf-empty-box--compact">
+          <p className="gf-empty-title">Awaiting observation samples</p>
+          <p className="gf-empty-desc">
+            Start a camera or manual observation to measure per-machine utilization and
+            coverage. Active member counts and wait-time savings are not inferred in P0.
+          </p>
+        </div>
+      ) : (
+        <div className="gf-analytics-split">
+          <div className="gf-analytics-bars">
+            <div className="gf-analytics-summary-line">
+              <span>Observed Utilization</span>
+              <strong className="gf-num">
+                {summary.overallUtilizationPct !== null
+                  ? `${summary.overallUtilizationPct}%`
+                  : '—'}
+              </strong>
+              <span className="gf-machine-meta">
+                Coverage{' '}
+                {summary.overallCoveragePct !== null ? `${summary.overallCoveragePct}%` : '—'}
+              </span>
+            </div>
+            <ul className="gf-util-list">
+              {utilization.map((row) => {
+                const machine = machineMap.get(row.equipmentId);
+                const total = row.knownSeconds + row.unknownSeconds;
+                const occPct = total > 0 ? (row.occupiedSeconds / total) * 100 : 0;
+                const availSec = Math.max(0, row.knownSeconds - row.occupiedSeconds);
+                const availPct = total > 0 ? (availSec / total) * 100 : 0;
+                const unkPct = total > 0 ? (row.unknownSeconds / total) * 100 : 0;
+                return (
+                  <li key={row.equipmentId} className="gf-util-item">
+                    <div className="gf-util-top">
+                      <span>
+                        <strong>{machine?.name ?? row.equipmentId}</strong>{' '}
+                        <span className="gf-machine-meta">{row.equipmentId}</span>
+                      </span>
+                      <span className="gf-num">
+                        {row.utilization !== null
+                          ? `${Math.round(row.utilization * 100)}% util`
+                          : 'No known'}
+                        {' · '}
+                        {row.coverage !== null
+                          ? `${Math.round(row.coverage * 100)}% cov`
+                          : '0% cov'}
+                      </span>
+                    </div>
+                    <div
+                      className="gf-stacked-bar"
+                      role="img"
+                      aria-label={`${machine?.name ?? row.equipmentId}: ${Math.round(row.occupiedSeconds)}s occupied, ${Math.round(availSec)}s available, ${Math.round(row.unknownSeconds)}s unknown`}
+                    >
+                      <span className="gf-seg-occ" style={{ width: `${occPct}%` }} />
+                      <span className="gf-seg-avail" style={{ width: `${availPct}%` }} />
+                      <span className="gf-seg-unk" style={{ width: `${unkPct}%` }} />
+                    </div>
+                    <div className="gf-util-meta">
+                      <span>
+                        {Math.round(row.occupiedSeconds)}s occupied /{' '}
+                        {Math.round(row.knownSeconds)}s known
+                      </span>
+                      <span>{Math.round(row.unknownSeconds)}s unknown</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <aside className="gf-bottlenecks" aria-label="Bottleneck insights">
+            <h3>Observed Insights</h3>
+            {summary.busiestMachine ? (
+              <div className="gf-insight-item">
+                <span className="gf-dot gf-dot--occupied" aria-hidden="true" />
+                <div>
+                  <strong>
+                    Busiest: {summary.busiestMachine.machine.name} (
+                    {Math.round((summary.busiestMachine.utilization.utilization ?? 0) * 100)}%)
+                  </strong>
+                  <p>
+                    {Math.round(summary.busiestMachine.utilization.occupiedSeconds)}s occupied
+                    of {Math.round(summary.busiestMachine.utilization.knownSeconds)}s known.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="gf-machine-meta">
+                No occupied intervals recorded yet to identify a busiest machine.
+              </p>
+            )}
+
+            {summary.lowestCoverageMachine && (
+              <div className="gf-insight-item">
+                <span className="gf-dot gf-dot--unknown" aria-hidden="true" />
+                <div>
+                  <strong>
+                    Lowest coverage: {summary.lowestCoverageMachine.machine.name} (
+                    {Math.round((summary.lowestCoverageMachine.utilization.coverage ?? 0) * 100)}%)
+                  </strong>
+                  <p>
+                    {Math.round(summary.lowestCoverageMachine.utilization.unknownSeconds)}s
+                    unobserved or conflicted.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <p className="gf-p0-note">
+              Active member counts and wait-time savings are omitted in P0 because phone
+              plans stay local and camera counts do not measure unique people.
+            </p>
+          </aside>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function ZoneCoverageCard({
+  machines,
+  cameras,
+  onManageZones,
+  onSelectEquipment,
+}: {
+  machines: PublicMachine[];
+  cameras: CameraViewModel[];
+  onManageZones: () => void;
+  onSelectEquipment: (equipmentId: string) => void;
+}) {
+  return (
+    <section className="gf-card" aria-labelledby="gf-zones-heading">
+      <div className="gf-card-head">
+        <div className="gf-card-title-group">
+          <span className="gf-icon-badge" aria-hidden="true">
+            <LayersIcon size={18} />
+          </span>
+          <div>
+            <h2 id="gf-zones-heading">Zone Mapping & Coverage</h2>
+            <p className="gf-card-sub">
+              Schematic equipment layout (non-geometric) and linked camera count.
+            </p>
+          </div>
+        </div>
+        <button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={onManageZones}>
+          <span>Manage Zones</span>
+          <ChevronRightIcon size={15} />
+        </button>
+      </div>
+
+      {machines.length === 0 ? (
+        <div className="gf-empty-box gf-empty-box--compact">
+          <p className="gf-empty-title">No equipment zones configured</p>
+          <p className="gf-empty-desc">
+            Add machines and draw zone rectangles in setup to review coverage here.
+          </p>
+        </div>
+      ) : (
+        <div className="gf-floor-schematic">
+          <div className="gf-floor-grid">
+            {machines.map((machine) => {
+              const noSource = machine.source === 'none';
+              return (
+                <button
+                  key={machine.id}
+                  type="button"
+                  className={`gf-floor-zone gf-floor-zone--${machine.status}`}
+                  onClick={() => onSelectEquipment(machine.id)}
+                >
+                  <span className="gf-floor-zone-top">
+                    <span className="gf-floor-id">{machine.id}</span>
+                    <span className="gf-floor-cam-tag">
+                      <CameraIcon size={13} />
+                      <span>
+                        {noSource
+                          ? 'Unmapped'
+                          : machine.source === 'manual'
+                            ? 'Manual'
+                            : 'Mapped'}
+                      </span>
+                    </span>
+                  </span>
+                  <strong className="gf-floor-name">{machine.name}</strong>
+                  <span className="gf-floor-meta">
+                    {machine.location ?? machine.category} · {statusLabel(machine.status)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="gf-floor-caption">
+            {cameras.length} camera source{cameras.length === 1 ? '' : 's'} active ·{' '}
+            {cameras.reduce((sum, cam) => sum + cam.zoneIds.length, 0)} mapped zone
+            rectangles. Select any block to edit its zone mapping.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function AlertsCard({
+  summary,
+  onAddCamera,
+  onEditZones,
+  onSelectEquipment,
+}: {
+  summary: OwnerSummary;
+  onAddCamera: () => void;
+  onEditZones: (cameraId: string) => void;
+  onSelectEquipment: (equipmentId: string) => void;
+}) {
+  function runAction(alert: OwnerSummary['alerts'][number]) {
+    if (alert.actionType === 'add-camera') onAddCamera();
+    else if (alert.actionType === 'edit-zones' && alert.targetId) onEditZones(alert.targetId);
+    else if (alert.actionType === 'select-equipment' && alert.targetId) {
+      onSelectEquipment(alert.targetId);
+    }
+  }
+
+  return (
+    <section className="gf-card" aria-labelledby="gf-alerts-heading">
+      <div className="gf-card-head">
+        <div className="gf-card-title-group">
+          <span className="gf-icon-badge" aria-hidden="true">
+            <BellIcon size={18} />
+          </span>
+          <div>
+            <h2 id="gf-alerts-heading">Alerts & Coverage Actions</h2>
+            <p className="gf-card-sub">
+              Actionable diagnostics derived from current camera and equipment state.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {summary.alerts.length === 0 ? (
+        <div className="gf-empty-box gf-empty-box--compact">
+          <p className="gf-empty-title">All monitored equipment healthy</p>
+          <p className="gf-empty-desc">
+            Every registered machine has fresh, non-conflicting observation coverage.
+          </p>
+        </div>
+      ) : (
+        <ul className="gf-alert-list">
+          {summary.alerts.map((alert) => (
+            <li key={alert.id} className={`gf-alert-row gf-alert-row--${alert.severity}`}>
+              <div className="gf-alert-icon" aria-hidden="true">
+                <AlertIcon size={17} />
+              </div>
+              <div className="gf-alert-body">
+                <strong>{alert.title}</strong>
+                <p>{alert.description}</p>
+              </div>
+              {alert.actionLabel && (
+                <button
+                  type="button"
+                  className="gf-btn gf-btn--secondary"
+                  onClick={() => runAction(alert)}
+                >
+                  {alert.actionLabel}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
