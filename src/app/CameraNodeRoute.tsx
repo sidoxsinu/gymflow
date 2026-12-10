@@ -3,7 +3,8 @@ import { PROTOCOL_VERSION } from '../../shared/api.js';
 import type { PublicMachine } from '../../shared/api.js';
 import { loadDetector } from '../features/detection/detector.js';
 import type { PersonDetector } from '../features/detection/detector.js';
-import { demoConfig } from '../features/equipment/config.js';
+import type { PersonBox } from '../features/occupancy/engine.js';
+import { defaultConfig } from '../features/equipment/config.js';
 import { BrandWordmark, StatusPill } from '../ui/components.js';
 import { CameraIcon, ChevronLeftIcon } from '../ui/icons.js';
 import '../ui/ui.css';
@@ -16,20 +17,30 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [selectedMachineId, setSelectedMachineId] = useState('M001');
   const [machines, setMachines] = useState<PublicMachine[]>(() =>
-    demoConfig().equipment.map((eq) => ({
+    defaultConfig().equipment.map((eq) => ({
       ...eq, status: 'unknown', conflict: false, source: 'none', reason: 'Awaiting camera frame', lastObservedAgeMs: null,
     })),
   );
+  const [boxes, setBoxes] = useState<PersonBox[]>([]);
   const [running, setRunning] = useState(false);
-  const [statusText, setStatusText] = useState(pairToken ? 'Ready to start camera node.' : 'Open this page from the Owner Console QR code to pair a camera.');
+  const [statusText, setStatusText] = useState(
+    pairToken
+      ? 'Ready to stream live station status.'
+      : 'Preview mode (no pairing token). Scan the QR from Owner Console → Cameras to publish live updates.',
+  );
   const [error, setError] = useState<string | null>(null);
   const [detections, setDetections] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const detectorRef = useRef<PersonDetector | null>(null);
+  const machinesRef = useRef(machines);
+  const selectedMachineRef = useRef(selectedMachineId);
   const sessionIdRef = useRef(`cam-node-${crypto.randomUUID()}`);
   const seqRef = useRef(0);
+
+  machinesRef.current = machines;
+  selectedMachineRef.current = selectedMachineId;
 
   useEffect(() => {
     fetch('/api/snapshot')
@@ -44,9 +55,32 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
   }, []);
 
   useEffect(() => {
-    if (!running) return;
+    if (!running) {
+      setBoxes([]);
+      setDetections(0);
+      return;
+    }
     let active = true;
     let timer: ReturnType<typeof setInterval> | null = null;
+    let inFlight = false;
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && videoRef.current?.paused) {
+        void videoRef.current.play().catch(() => undefined);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    async function acquireStream() {
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facingMode }, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false,
+        });
+      } catch {
+        return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+    }
 
     async function boot() {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -58,7 +92,7 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
         setError(null);
         setStatusText('Starting camera and loading person detector…');
         const [stream, detector] = await Promise.all([
-          navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false }),
+          acquireStream(),
           detectorRef.current ? Promise.resolve(detectorRef.current) : loadDetector(),
         ]);
         if (!active) {
@@ -67,51 +101,71 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
         }
         streamRef.current = stream;
         detectorRef.current = detector;
+        for (const track of stream.getVideoTracks()) {
+          track.addEventListener('ended', () => {
+            if (active) {
+              setError('Camera stream ended. Tap Start camera node to reconnect.');
+              setRunning(false);
+            }
+          });
+        }
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => undefined);
         }
-        setStatusText('Live · local detection active (video never leaves this device)');
+        setStatusText(
+          pairToken
+            ? 'Live · local detection active (video stays on this device)'
+            : 'Local preview active · scan Owner QR to publish live status',
+        );
         timer = setInterval(() => {
+          if (inFlight || document.visibilityState === 'hidden') return;
           void (async () => {
             const video = videoRef.current;
             const det = detectorRef.current;
-            if (!active || !video || !det || video.readyState < 2) return;
-            const boxes = await det.detect(video);
-            if (!active) return;
-            const personCount = boxes.length;
-            setDetections(personCount);
-            const occupied = personCount > 0;
-            const updated: PublicMachine[] = machines.map((m) =>
-              m.id === selectedMachineId
-                ? {
-                  ...m,
-                  status: occupied ? 'occupied' : 'available',
-                  conflict: false,
-                  source: 'camera',
-                  reason: occupied ? `${personCount} person detected in frame` : 'Station clear',
-                  lastObservedAgeMs: 50,
-                }
-                : m,
-            );
-            setMachines(updated);
-            if (pairToken) {
-              seqRef.current += 1;
-              await fetch('/api/analyzer/snapshot', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${pairToken}`,
-                  ...(gymId ? { 'X-Gym-Id': gymId } : {}),
-                },
-                body: JSON.stringify({
-                  protocolVersion: PROTOCOL_VERSION,
-                  producerSessionId: sessionIdRef.current,
-                  sequence: seqRef.current,
-                  mode: 'live',
-                  machines: updated,
-                }),
-              }).catch(() => undefined);
+            if (!active || !video || !det || video.readyState < 2 || video.paused) return;
+            inFlight = true;
+            try {
+              const detectedBoxes = await det.detect(video);
+              if (!active) return;
+              setBoxes(detectedBoxes);
+              const personCount = detectedBoxes.length;
+              setDetections(personCount);
+              const occupied = personCount > 0;
+              const targetId = selectedMachineRef.current;
+              const updated: PublicMachine[] = machinesRef.current.map((m) =>
+                m.id === targetId
+                  ? {
+                    ...m,
+                    status: occupied ? 'occupied' : 'available',
+                    conflict: false,
+                    source: 'camera',
+                    reason: occupied ? `${personCount} person detected in frame` : 'Station clear',
+                    lastObservedAgeMs: 50,
+                  }
+                  : m,
+              );
+              setMachines(updated);
+              if (pairToken) {
+                seqRef.current += 1;
+                await fetch('/api/analyzer/snapshot', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${pairToken}`,
+                    ...(gymId ? { 'X-Gym-Id': gymId } : {}),
+                  },
+                  body: JSON.stringify({
+                    protocolVersion: PROTOCOL_VERSION,
+                    producerSessionId: sessionIdRef.current,
+                    sequence: seqRef.current,
+                    mode: 'live',
+                    machines: updated,
+                  }),
+                }).catch(() => undefined);
+              }
+            } finally {
+              inFlight = false;
             }
           })();
         }, 1200);
@@ -126,11 +180,13 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
 
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', handleVisibility);
       if (timer) clearInterval(timer);
+      if (videoRef.current) videoRef.current.srcObject = null;
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };
-  }, [running, facingMode, selectedMachineId, pairToken, gymId, machines]);
+  }, [running, facingMode, pairToken, gymId]);
 
   return (
     <div className="gf-demo-page">
@@ -162,7 +218,7 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
           <div className="gf-form-row" style={{ marginTop: 12 }}>
             <label>
               Monitored station
-              <select value={selectedMachineId} onChange={(e) => setSelectedMachineId(e.target.value)} disabled={running}>
+              <select value={selectedMachineId} onChange={(e) => setSelectedMachineId(e.target.value)}>
                 {machines.map((m) => (
                   <option key={m.id} value={m.id}>{m.name} ({m.id})</option>
                 ))}
@@ -170,7 +226,7 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
             </label>
             <label>
               Camera lens
-              <select value={facingMode} onChange={(e) => setFacingMode(e.target.value as 'environment' | 'user')} disabled={running}>
+              <select value={facingMode} onChange={(e) => setFacingMode(e.target.value as 'environment' | 'user')}>
                 <option value="environment">Rear camera</option>
                 <option value="user">Front camera</option>
               </select>
@@ -181,8 +237,7 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
             <button
               type="button"
               className="gf-btn gf-btn--primary"
-              disabled={!pairToken}
-              onClick={() => setRunning(!running)}
+              onClick={() => setRunning((prev) => !prev)}
             >
               {running ? 'Stop camera node' : 'Start camera node'}
             </button>
@@ -193,13 +248,34 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
           <p role="status" className="gf-card-sub" style={{ marginTop: 10 }}>{statusText}</p>
           {error && <p role="alert" className="gf-error-banner" style={{ marginTop: 10 }}>{error}</p>}
 
-          <video
-            ref={videoRef}
-            muted
-            playsInline
-            autoPlay
-            style={{ width: '100%', borderRadius: 12, marginTop: 12, background: '#181818', display: running ? 'block' : 'none' }}
-          />
+          <div style={{ position: 'relative', marginTop: 12, display: running ? 'block' : 'none' }}>
+            <video
+              ref={videoRef}
+              muted
+              playsInline
+              autoPlay
+              style={{ width: '100%', display: 'block', borderRadius: 12, background: '#181818' }}
+            />
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1 1"
+              preserveAspectRatio="none"
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+            >
+              {boxes.map((box, index) => (
+                <rect
+                  key={index}
+                  x={box.rect.x}
+                  y={box.rect.y}
+                  width={box.rect.w}
+                  height={box.rect.h}
+                  fill="none"
+                  stroke="#d4f19b"
+                  strokeWidth="0.008"
+                />
+              ))}
+            </svg>
+          </div>
         </section>
       </main>
     </div>

@@ -25,7 +25,7 @@ export async function enumerateCameras(): Promise<MediaDeviceInfo[]> {
 export async function openCamera(id: string, name: string, input: { deviceId: string } | { file: File }, onInvalidated: () => void): Promise<CameraRuntime> {
   const video = document.createElement('video');
   video.muted = true; video.playsInline = true; video.autoplay = true;
-  video.style.cssText = 'display:block;width:100%;height:auto;background:#181818';
+  video.style.cssText = 'display:block;width:auto;max-width:100%;height:auto;background:#181818';
   let stream: MediaStream | null = null; let url: string | null = null; let frameHandle: number | null = null;
   let lastTotalFrames: number | null = null;
   let frameCountHighWater: number | null = null;
@@ -87,6 +87,13 @@ export async function openCamera(id: string, name: string, input: { deviceId: st
       stream.getVideoTracks().forEach((track) => {
         track.addEventListener('ended', () => invalid('Camera disconnected; remove and reconnect it'));
         track.addEventListener('mute', () => invalid('Camera frame stream interrupted'));
+        track.addEventListener('unmute', () => {
+          if (runtime.stopped || runtime.obstructed) return;
+          runtime.health = 'online';
+          runtime.error = null;
+          void video.play().catch(() => undefined);
+          onInvalidated();
+        });
       });
     } else {
       if (!input.file.type.startsWith('video/')) throw new Error('Select a local video file');
