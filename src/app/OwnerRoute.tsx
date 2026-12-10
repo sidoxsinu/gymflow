@@ -3,15 +3,16 @@ import type { OwnerNavSection } from '../../shared/views.js';
 import { useOwnerController } from '../features/owner/useOwnerController.js';
 import { OwnerView } from '../ui/OwnerView.js';
 import { useSnapshot } from './useSnapshot.js';
-import { useGym } from './gym-client.js';
+import { getOwnerSession, useGym } from './gym-client.js';
 import { GymManagement } from './GymManagement.js';
 import { OwnerAdvice } from '../features/owner/OwnerAdvice.js';
+import { OwnerAuth } from './OwnerAuth.js';
 
 function sectionFromPath(pathname: string): OwnerNavSection {
   if (pathname === '/owner/cameras') return 'cameras';
   if (pathname === '/owner/equipment') return 'equipment';
   if (pathname === '/owner/analytics' || pathname === '/owner/insights') return 'analytics';
-  if (pathname === '/owner/members') return 'settings';
+  if (pathname === '/owner/members') return 'members';
   if (pathname === '/owner/settings' || pathname === '/setup') return 'settings';
   return 'dashboard';
 }
@@ -30,6 +31,7 @@ export default function OwnerRoute({
   const connection = useSnapshot();
   const owner = useOwnerController(connection);
   const gym = useGym(true);
+  const [accountReady, setAccountReady] = useState(() => Boolean(getOwnerSession()) || ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname));
   const [section, setSectionState] = useState<OwnerNavSection>(() => sectionFromPath(pathname));
 
   useEffect(() => {
@@ -41,6 +43,8 @@ export default function OwnerRoute({
     const target = pathForSection(next);
     if (onNavigate && window.location.pathname !== target) onNavigate(target);
   }
+
+  if (!accountReady) return <OwnerAuth onAuthenticated={() => { setAccountReady(true); window.location.reload(); }} />;
 
   return (
     <OwnerView
@@ -62,14 +66,12 @@ export default function OwnerRoute({
         <>
           <div className="gf-owner-breadcrumb">
             <a href="/" onClick={(e) => { if (onNavigate) { e.preventDefault(); onNavigate('/'); } }}>GymFlow Home</a>
-            <span> / </span>
-            <a href="/demo" onClick={(e) => { if (onNavigate) { e.preventDefault(); onNavigate('/demo'); } }}>Interactive Demo</a>
             <span> / Owner · {section}</span>
           </div>
-          <GymManagement gym={gym.gym} onSave={gym.setGym} onAuthorized={() => { /* Refresh owner session once gym token is saved */ }} />
           {owner.setup}
         </>
       }
+      management={<GymManagement gym={gym.gym} onSave={gym.setGym} onAuthorized={() => { /* Owner account is already active. */ }} />}
       error={owner.error ?? connection.error ?? gym.error}
     />
   );

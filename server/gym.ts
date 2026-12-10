@@ -10,17 +10,30 @@ import { fitnessProfileSchema, gymInputSchema, gymSchema, memberSchema } from '.
 import { deriveGymOwnerToken, isHostedDeployment, isOwnerAuthorized, isSameOriginHostedRequest, isLocalOwnerRequest } from './local-session.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
 import type { SupabaseBridge } from './supabase.js';
+import { createOwnerSession, makeOwnerAccount, normalizeOwnerEmail, ownerIdFromSession, publicOwner, verifyOwnerPassword } from './owner-auth.js';
 
 const savedMember = memberSchema.extend({ tokenHash: z.string() });
 const dataSchema = z.strictObject({ gym: gymSchema.nullable(), members: z.array(savedMember).max(500) });
+const ownerDataSchema = z.array(z.object({ id: z.string().uuid(), email: z.string().email(), displayName: z.string(), gymId: z.string().uuid().nullable(), passwordHash: z.string(), createdAt: z.number() })).max(10_000);
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 export function gymStore(file?: string, supabase?: SupabaseBridge, options: { analyzerToken?: string } = {}) {
   let data = file && existsSync(file) ? dataSchema.parse(JSON.parse(readFileSync(file, 'utf8'))) : dataSchema.parse({ gym: null, members: [] });
+  // The earlier hackathon fixture was intentionally local-only. Never restore it as a real owner workspace.
+  if (data.gym?.name === 'GymFlow Demo Studio' && data.gym.location.toLowerCase().includes('hackathon demo')) {
+    data = { gym: null, members: [] };
+  }
   const configFile = file ? resolve(dirname(file), 'config.json') : undefined;
   const workoutsFile = file ? resolve(dirname(file), 'workouts.json') : undefined;
+  const ownersFile = file ? resolve(dirname(file), 'owners.json') : undefined;
+  let owners = ownersFile && existsSync(ownersFile)
+    ? (() => { try { return ownerDataSchema.parse(JSON.parse(readFileSync(ownersFile, 'utf8'))); } catch { return []; } })()
+    : [];
   let ownerConfig: EquipmentConfig | null = configFile && existsSync(configFile)
     ? (() => { try { return equipmentConfigSchema.parse(JSON.parse(readFileSync(configFile, 'utf8'))); } catch { return null; } })()
     : null;
+  if (ownerConfig?.gymName === 'Interactive Demo Gym' || ownerConfig?.equipment.some((item) => ['M001', 'M002', 'M003', 'M004'].includes(item.id))) {
+    ownerConfig = null;
+  }
   let localWorkouts: Record<string, WorkoutPlan[]> = workoutsFile && existsSync(workoutsFile)
     ? (() => { try { return JSON.parse(readFileSync(workoutsFile, 'utf8')) as Record<string, WorkoutPlan[]>; } catch { return {}; } })()
     : {};
@@ -39,12 +52,38 @@ export function gymStore(file?: string, supabase?: SupabaseBridge, options: { an
     writeAtomic(file, next);
     data = next;
   }
+  function commitOwners(next: typeof owners) { writeAtomic(ownersFile, next); owners = next; }
+  async function loadOwnerByEmail(email: string) {
+    const normalized = normalizeOwnerEmail(email);
+    const local = owners.find((item) => item.email === normalized);
+    if (local) return local;
+    return supabase?.configured ? await supabase.loadOwnerByEmail(normalized) : null;
+  }
+  async function loadOwnerById(id: string) {
+    const local = owners.find((item) => item.id === id);
+    if (local) return local;
+    return supabase?.configured ? await supabase.loadOwnerById(id) : null;
+  }
+  async function ownerFromRequest(req: Parameters<RequestHandler>[0]) {
+    const header = req.get('Authorization')?.replace(/^Bearer /, '') ?? '';
+    const ownerId = ownerIdFromSession(header, options.analyzerToken ?? '');
+    if (!ownerId) return null;
+    return loadOwnerById(ownerId);
+  }
+  async function selectOwnerGym(owner: Awaited<ReturnType<typeof loadOwnerById>>) {
+    if (!owner?.gymId || data.gym?.id === owner.gymId) return;
+    if (!supabase?.configured) return;
+    const found = await supabase.loadGymById(owner.gymId);
+    if (found) { commit({ gym: found.gym, members: found.members }); ownerConfig = await supabase.loadGymConfig(found.gym.id); }
+  }
   let lastSyncAt = 0;
   async function syncFromSupabase(force = false) {
     if (!supabase?.configured) return;
+    // Anonymous requests must never receive whichever gym happened to be created most recently.
+    if (!data.gym) return;
     if (!force && data.gym && Date.now() - lastSyncAt < 5_000) return;
     lastSyncAt = Date.now();
-    const remote = await supabase.loadLatestGym();
+    const remote = await supabase.loadGymById(data.gym.id);
     if (remote) {
       commit({ gym: remote.gym, members: remote.members });
     } else if (data.gym) {
@@ -60,7 +99,14 @@ export function gymStore(file?: string, supabase?: SupabaseBridge, options: { an
     }
   }
   const router = Router();
-  const owner: RequestHandler = (req, res, next) => {
+  const owner: RequestHandler = async (req, res, next) => {
+    const account = await ownerFromRequest(req);
+    if (account) {
+      await selectOwnerGym(account);
+      const requestedGymId = req.get('X-Gym-Id') || account.gymId;
+      if (account.gymId && requestedGymId !== account.gymId) { res.sendStatus(403); return; }
+      res.locals.owner = account; next(); return;
+    }
     const requestedGymId = req.get('X-Gym-Id') || data.gym?.id;
     if (!isOwnerAuthorized(req, { analyzerToken: options.analyzerToken, gymId: requestedGymId, requireOrigin: req.method !== 'GET' }) || req.get('X-GymFlow-Local') !== '1') {
       res.sendStatus(403);
@@ -73,6 +119,9 @@ export function gymStore(file?: string, supabase?: SupabaseBridge, options: { an
     await ensureReady(true);
     const join = typeof req.query.join === 'string' ? req.query.join.trim() : '';
     const id = typeof req.query.id === 'string' ? req.query.id.trim() : '';
+    const account = await ownerFromRequest(req);
+    if (id && !account && !isLocalOwnerRequest(req, false)) { res.sendStatus(403); return; }
+    if (account) await selectOwnerGym(account);
     if (join && data.gym?.joinCode !== join && supabase?.configured) {
       const found = await supabase.loadGymByJoinCode(join);
       if (found) commit({ gym: found.gym, members: found.members });
@@ -82,10 +131,12 @@ export function gymStore(file?: string, supabase?: SupabaseBridge, options: { an
       if (found) commit({ gym: found.gym, members: found.members });
       else { res.json({ gym: null }); return; }
     }
-    res.json({ gym: data.gym });
+    // A bare request is intentionally empty. Owners restore by id; members arrive with a join code.
+    res.json({ gym: join || id ? data.gym : null });
   });
   router.post('/gyms', json({ limit: '2kb' }), async (req, res) => {
-    if (!isLocalOwnerRequest(req, true) && !isSameOriginHostedRequest(req, true)) { res.sendStatus(403); return; }
+    const account = await ownerFromRequest(req);
+    if (!account && !isLocalOwnerRequest(req, true)) { res.status(401).json({ error: 'Sign in to create and manage a gym.' }); return; }
     const limit = gymCreateLimiter.consume(clientIp(req));
     if (!limit.allowed) { res.status(429).json({ error: `Too many gyms created recently. Wait ${limit.retryAfterSec}s.` }); return; }
     await ensureReady();
@@ -95,6 +146,11 @@ export function gymStore(file?: string, supabase?: SupabaseBridge, options: { an
     commit({ gym, members: [] });
     ownerConfig = null;
     await supabase?.upsertGym(gym);
+    if (account) {
+      const updated = { ...account, gymId: gym.id };
+      commitOwners(owners.some((item) => item.id === updated.id) ? owners.map((item) => item.id === updated.id ? updated : item) : [...owners, updated]);
+      await supabase?.upsertOwner(updated);
+    }
     const ownerToken = deriveGymOwnerToken(gym.id, options.analyzerToken ?? '');
     res.status(201).json({ gym, ownerToken });
   });
@@ -105,6 +161,12 @@ export function gymStore(file?: string, supabase?: SupabaseBridge, options: { an
     const gym = { ...(data.gym ?? { id: randomUUID(), joinCode: randomBytes(12).toString('hex'), createdAt: Date.now() }), ...parsed.data };
     commit({ ...data, gym });
     await supabase?.upsertGym(gym);
+    const account = res.locals.owner as Awaited<ReturnType<typeof loadOwnerById>> | undefined;
+    if (account && account.gymId !== gym.id) {
+      const updated = { ...account, gymId: gym.id };
+      commitOwners(owners.some((item) => item.id === updated.id) ? owners.map((item) => item.id === updated.id ? updated : item) : [...owners, updated]);
+      await supabase?.upsertOwner(updated);
+    }
     const ownerToken = deriveGymOwnerToken(gym.id, options.analyzerToken ?? '');
     res.json({ gym, ownerToken });
   });
@@ -198,10 +260,36 @@ export function gymStore(file?: string, supabase?: SupabaseBridge, options: { an
   });
   const authorizeAi: RequestHandler = (req, res, next) => {
     if (req.method === 'GET' || (isOwnerAuthorized(req, { analyzerToken: options.analyzerToken, gymId: req.get('X-Gym-Id') || data.gym?.id }) && req.get('X-GymFlow-Local') === '1')) { next(); return; }
-    if (req.get('Authorization')?.startsWith('Bearer ')) { void self(req, res, next); return; }
-    // Home workout users without a gym membership can still invoke rate-limited AI generation from same-origin.
-    if (isLocalOwnerRequest(req, true) || (isHostedDeployment() && isSameOriginHostedRequest(req, true))) { next(); return; }
-    void self(req, res, next);
+    void ownerFromRequest(req).then(async (account) => {
+      if (account) { await selectOwnerGym(account); res.locals.owner = account; next(); return; }
+      if (req.get('Authorization')?.startsWith('Bearer ')) { void self(req, res, next); return; }
+      // Home workout users without a gym membership can still invoke rate-limited AI generation from same-origin.
+      if (isLocalOwnerRequest(req, true) || (isHostedDeployment() && isSameOriginHostedRequest(req, true))) { next(); return; }
+      void self(req, res, next);
+    }).catch(() => res.sendStatus(401));
   };
-  return { router, gym: () => data.gym, ensureReady, authorizeAi };
+  router.post('/auth/register', json({ limit: '4kb' }), async (req, res) => {
+    if (!isLocalOwnerRequest(req, true) && !isSameOriginHostedRequest(req, true)) { res.sendStatus(403); return; }
+    const parsed = z.strictObject({ email: z.string().email().max(254), password: z.string().min(10).max(128), displayName: z.string().trim().min(1).max(80) }).safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: 'Use a valid email, a name and a password of at least 10 characters.' }); return; }
+    const email = normalizeOwnerEmail(parsed.data.email);
+    if (await loadOwnerByEmail(email)) { res.status(409).json({ error: 'An owner account already exists for this email. Sign in instead.' }); return; }
+    const account = makeOwnerAccount(email, parsed.data.password, parsed.data.displayName);
+    commitOwners([...owners, account]); await supabase?.upsertOwner(account);
+    res.status(201).json({ token: createOwnerSession(account.id, options.analyzerToken ?? ''), owner: publicOwner(account) });
+  });
+  router.post('/auth/login', json({ limit: '4kb' }), async (req, res) => {
+    if (!isLocalOwnerRequest(req, true) && !isSameOriginHostedRequest(req, true)) { res.sendStatus(403); return; }
+    const parsed = z.strictObject({ email: z.string().email().max(254), password: z.string().min(1).max(128) }).safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: 'Enter your account email and password.' }); return; }
+    const account = await loadOwnerByEmail(parsed.data.email);
+    if (!account || !verifyOwnerPassword(parsed.data.password, account.passwordHash)) { res.status(401).json({ error: 'Email or password is incorrect.' }); return; }
+    res.json({ token: createOwnerSession(account.id, options.analyzerToken ?? ''), owner: publicOwner(account) });
+  });
+  router.get('/auth/me', async (req, res) => {
+    const account = await ownerFromRequest(req);
+    if (!account) { res.status(401).json({ error: 'Sign in required.' }); return; }
+    res.json({ owner: publicOwner(account) });
+  });
+  return { router, gym: () => data.gym, ensureReady, authorizeAi, ownerFromRequest };
 }

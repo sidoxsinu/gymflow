@@ -14,6 +14,8 @@ it('creates a persistent gym, joins a member, updates their profile and restrict
   const base = `http://127.0.0.1:${address.port}`;
   const owner = { Origin: base, 'X-GymFlow-Local': '1', 'Content-Type': 'application/json' };
   try {
+    const emptyGym = await (await fetch(`${base}/api/gym`)).json();
+    expect(emptyGym).toEqual({ gym: null });
     expect((await fetch(`${base}/api/gym`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Demo', location: '' }) })).status).toBe(403);
     const created = await (await fetch(`${base}/api/gym`, { method: 'PUT', headers: owner, body: JSON.stringify({ name: 'Flow Studio', location: 'Demo venue' }) })).json();
     expect(created.gym.name).toBe('Flow Studio');
@@ -49,6 +51,37 @@ it('creates a persistent gym, joins a member, updates their profile and restrict
     expect(loadedWorkouts.workouts).toHaveLength(1);
     const integrations = await (await fetch(`${base}/api/integrations`)).json();
     expect(integrations.exerciseDb.provider).toBe('wger+curated');
+  } finally {
+    runtime.close(); server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve()));
+    rmSync(directory, { recursive: true });
+  }
+});
+
+it('registers and authenticates an owner without exposing password material', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gymflow-owner-auth-'));
+  const file = join(directory, 'gym.json');
+  const runtime = createApp({ token: 'synthetic-owner-auth-token-not-a-secret', gymDataFile: file });
+  const server = runtime.app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const address = server.address(); if (!address || typeof address === 'string') throw new Error('Missing address');
+  const base = `http://127.0.0.1:${address.port}`;
+  const headers = { ...{ 'Content-Type': 'application/json', Origin: base, 'X-GymFlow-Local': '1' } };
+  try {
+    const registered = await (await fetch(`${base}/api/auth/register`, { method: 'POST', headers, body: JSON.stringify({ email: 'owner@example.com', password: 'strong-password-123', displayName: 'Owner' }) })).json();
+    expect(registered.owner.email).toBe('owner@example.com');
+    expect(registered.token).toEqual(expect.any(String));
+    expect(JSON.stringify(registered)).not.toContain('passwordHash');
+    expect((await fetch(`${base}/api/auth/register`, { method: 'POST', headers, body: JSON.stringify({ email: 'owner@example.com', password: 'strong-password-123', displayName: 'Owner' }) })).status).toBe(409);
+    const signedIn = await (await fetch(`${base}/api/auth/login`, { method: 'POST', headers, body: JSON.stringify({ email: 'owner@example.com', password: 'strong-password-123' }) })).json();
+    expect(signedIn.owner.id).toBe(registered.owner.id);
+    const authHeaders = { ...headers, Authorization: `Bearer ${signedIn.token}` };
+    expect((await (await fetch(`${base}/api/auth/me`, { headers: authHeaders })).json()).owner.email).toBe('owner@example.com');
+    const created = await (await fetch(`${base}/api/gyms`, { method: 'POST', headers: authHeaders, body: JSON.stringify({ name: 'Owner Gym', location: 'Main street' }) })).json();
+    expect(created.gym.name).toBe('Owner Gym');
+    expect((await (await fetch(`${base}/api/gym`, { headers: authHeaders })).json()).gym).toBeNull();
+    const restored = await (await fetch(`${base}/api/gym?id=${created.gym.id}`, { headers: authHeaders })).json();
+    expect(restored.gym.name).toBe('Owner Gym');
+    expect((await fetch(`${base}/api/owner/config`, { headers: authHeaders })).status).toBe(200);
+    expect((await fetch(`${base}/api/owner/config`, { headers: { ...headers, Authorization: `Bearer ${signedIn.token}`, 'X-Gym-Id': '00000000-0000-4000-8000-000000000000' } })).status).toBe(403);
   } finally {
     runtime.close(); server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve()));
     rmSync(directory, { recursive: true });

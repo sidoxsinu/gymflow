@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultConfig, normalizeConfig, readConfig, saveConfig } from './config.js';
+import { defaultConfig, demoConfig, normalizeConfig, readConfig, saveConfig } from './config.js';
 import { publicMachineSchema } from '../../../shared/api.js';
 
 describe('private local configuration', () => {
@@ -7,9 +7,17 @@ describe('private local configuration', () => {
     let saved = '';
     saveConfig(defaultConfig(), { setItem: (_key, value) => { saved = value; } });
     const restored = readConfig({ getItem: () => saved });
-    expect(restored.config.equipment).toHaveLength(4);
+    expect(restored.config.equipment).toHaveLength(0);
     expect(restored.config.cameras).toEqual([]);
     expect(saved).not.toContain('status'); expect(saved).not.toContain('token');
+  });
+  it('keeps sample equipment isolated from a real owner registry', () => {
+    expect(defaultConfig().equipment).toEqual([]);
+    expect(demoConfig().equipment).toHaveLength(4);
+  });
+  it('clears the legacy demo fixture when restoring an owner workspace', () => {
+    const legacy = { ...demoConfig(), cameras: [], zones: [] };
+    expect(readConfig({ getItem: () => JSON.stringify(legacy) }).config).toEqual(defaultConfig());
   });
   it('recovers from malformed or incompatible saved configuration honestly', () => {
     expect(readConfig({ getItem: () => '{bad' }).error).toBeTruthy();

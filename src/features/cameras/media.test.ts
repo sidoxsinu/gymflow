@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { enumerateCameras, openCamera } from './media.js';
 import { OwnerSession } from '../owner/session.js';
+import { demoConfig } from '../equipment/config.js';
 
 class TestVideo extends EventTarget {
   muted = false; playsInline = false; autoplay = false; loop = false; src = ''; srcObject: unknown = null;
@@ -125,6 +126,7 @@ describe('camera lifecycle without hardware', () => {
     const { video } = setup();
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
     const session = new OwnerSession();
+    session.updateConfig(demoConfig());
     const camera = await openCamera('C1', 'Synthetic', { deviceId: 'synthetic-device' }, () => session.invalidateCamera('C1'));
     session.cameras.set('C1', camera);
     session.config.zones = [{ id: 'Z1', cameraId: 'C1', equipmentId: 'M001', rect: { x: 0, y: 0, w: 1, h: 1 }, enabled: true }];
