@@ -10,7 +10,6 @@ export function GymManagement({ gym, onSave, onAuthorized }: { gym: Gym | null; 
   const [message, setMessage] = useState('');
   const [members, setMembers] = useState<GymMember[]>([]);
   const [busy, setBusy] = useState(false);
-  const [integrations, setIntegrations] = useState<{ supabase?: { configured: boolean; connected: boolean; urlHost: string | null }; openai?: { visionEnabled: boolean; workoutEnabled: boolean }; exerciseDb?: { provider: string } } | null>(null);
   useEffect(() => {
     let active = true;
     async function refresh() {
@@ -19,10 +18,6 @@ export function GymManagement({ gym, onSave, onAuthorized }: { gym: Gym | null; 
         if (active) setMembers(memberSchema.array().parse(data.members));
       } catch { /* Member list retries while the local server reconnects. */ }
     }
-    void fetch('/api/integrations', { cache: 'no-store' })
-      .then(async (res) => (res.ok ? res.json() : null))
-      .then((data) => { if (active && data) setIntegrations(data as typeof integrations); })
-      .catch(() => {});
     void refresh(); const timer = setInterval(() => { void refresh(); }, 5000);
     return () => { active = false; clearInterval(timer); };
   }, []);
@@ -50,7 +45,7 @@ export function GymManagement({ gym, onSave, onAuthorized }: { gym: Gym | null; 
         onAuthorized?.();
         setEditing(false);
         setCreatingNew(false);
-        setMessage('Gym saved. Your unique joining QR is ready below.');
+        setMessage('Gym saved.');
       }).catch((error: Error) => setMessage(error.message)).finally(() => setBusy(false));
     }}>
       <label>Gym name<input name="name" defaultValue={creatingNew ? '' : (gym?.name ?? '')} placeholder="Your gym name" required maxLength={120} /></label>
@@ -58,11 +53,6 @@ export function GymManagement({ gym, onSave, onAuthorized }: { gym: Gym | null; 
       <button className="gf-btn gf-btn--primary" disabled={busy}>{busy ? 'Saving…' : (creatingNew || !gym) ? 'Create gym' : 'Save gym'}</button>
     </form>}
     {message && <p role="status">{message}</p>}
-    {integrations && <p className="gf-hint" style={{ marginTop: 10 }}>
-      {integrations.supabase?.connected ? `Cloud database: Supabase connected (${integrations.supabase.urlHost})` : integrations.supabase?.configured ? `Cloud database: Supabase offline fallback (${integrations.supabase.urlHost})` : 'Cloud database: Local storage mode (set SUPABASE_URL & SUPABASE_SERVICE_ROLE_KEY in .env to sync)'}
-      {integrations.openai?.visionEnabled || integrations.openai?.workoutEnabled ? ' · AI: OpenAI ready' : ''}
-      {integrations.exerciseDb?.provider ? ` · Exercises: ${integrations.exerciseDb.provider}` : ''}
-    </p>}
     {gym && <details className="gf-gym-members"><summary>Members <span>{members.filter((member) => member.active).length} active</span></summary>
       <p>Members appear here after joining via QR code.</p>
       {members.length === 0 ? <p>No members yet. Share your joining QR below.</p> : members.map((member) => <div className="gf-member-row" key={member.id}>

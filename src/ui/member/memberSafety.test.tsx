@@ -36,7 +36,7 @@ describe('member integration action safety', () => {
       machines={[]} currentPlan={null} connection="live" mode="live" onCreatePlan={noop} onPlanCreated={noop} />);
     expect(html).toContain('<span>Home</span>');
     expect(html).not.toContain('Home · unavailable');
-    expect(html).toContain('Create Plan');
+    expect(html).toContain('Create plan');
     expect(html).not.toContain('Generate &amp; Start');
     expect(html).not.toContain('Home Inventory');
   });
@@ -54,7 +54,7 @@ describe('member integration action safety', () => {
     expect(workout).not.toMatch(/<button[^>]*disabled=""[^>]*><span>Start Exercise/);
     expect(workout).not.toContain('Paused (Offline)');
     expect(workout).not.toContain('Live recommendations paused');
-    expect(workout).toContain('self-reported equipment');
+    expect(workout).toContain('Home workout');
     const home = renderToStaticMarkup(<MemberHomeTab machines={[]} plan={value} recommendation={recommendation}
       connection="offline" mode="recorded" nowMs={2000} onStart={noop} onOpenWorkout={noop} onOpenPlan={noop} />);
     expect(home).toContain('Start Bodyweight squats');
@@ -62,7 +62,7 @@ describe('member integration action safety', () => {
     expect(home).not.toContain('No live equipment status');
     const setup = renderToStaticMarkup(<MemberPlanTab templates={homeWorkoutTemplates} machines={[]} currentPlan={value}
       homeSetup={homeSetup} connection="offline" mode="recorded" onCreatePlan={noop} onPlanCreated={noop} />);
-    expect(setup).toContain('Update Home Setup');
+    expect(setup).toContain('Update setup');
     expect(setup).toContain('Available home equipment');
     expect(setup).toContain('Available home space');
     expect(setup).not.toContain('Equipment Availability (Gym)');
@@ -99,12 +99,12 @@ describe('member integration action safety', () => {
     const home = renderToStaticMarkup(<MemberHomeTab machines={[machine()]} plan={null} preferredMode="home" recommendation={null}
       connection="live" mode="live" nowMs={2000} onStart={noop} onOpenWorkout={noop} onOpenPlan={noop} />);
     expect(home).not.toContain('Live Equipment');
-    expect(home).toContain('Set Up Home Workout');
+    expect(home).toContain('Set up home');
     const resting = plan();
     resting.startedAtMs = 1000;
     resting.exercises[0] = { ...resting.exercises[0]!, state: 'completed', startedAtMs: 1000, completedAtMs: 2000 };
     const workout = workoutMarkup(resting, { ...proposal(), oldRemainingOrder: ['row', 'leg'], newRemainingOrder: ['row', 'leg'], reason: 'Rest for 45 more seconds' }, 5000);
-    expect(workout).toContain('Recovery rest: 42s remaining');
+    expect(workout).toContain('Rest: 42s');
     expect(workout).not.toContain('Waiting on equipment or rest');
     const resettable = renderToStaticMarkup(<MemberWorkoutTab plan={resting} machines={[machine({ source: 'manual' })]}
       connection="live" recommendation={null} nowMs={5000}

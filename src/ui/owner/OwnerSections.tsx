@@ -26,6 +26,19 @@ import {
 } from '../icons.js';
 import { StatusPill } from '../components.js';
 
+function friendlyReason(reason: string) {
+  if (/no mapped camera zone/i.test(reason)) return 'Add a camera zone';
+  if (/conflicting camera evidence/i.test(reason)) return 'Camera views disagree';
+  if (/no fresh camera evidence|demo registry/i.test(reason)) return 'Waiting for camera';
+  if (/stale|offline/i.test(reason)) return 'Camera is offline';
+  if (/staff verified/i.test(reason)) return 'Staff update';
+  return reason.replace(/\b[A-Z]-[a-f0-9-]+\b/gi, '').replace(/\s{2,}/g, ' ').trim() || 'Status updated';
+}
+
+function sourceLabel(source: PublicMachine['source']) {
+  return source === 'camera' ? 'Camera' : source === 'manual' ? 'Staff' : '—';
+}
+
 export function CameraGridCard({
   cameras,
   compact = false,
@@ -51,14 +64,14 @@ export function CameraGridCard({
           </span>
           <div>
             <div className="gf-title-row">
-              <h2 id="gf-cameras-heading">Camera Analysis</h2>
+              <h2 id="gf-cameras-heading">Cameras</h2>
               <span className="gf-inline-tag">
                 <span className="gf-dot" aria-hidden="true" />
                 {cameras.filter((c) => c.health === 'online').length} active
               </span>
             </div>
             <p className="gf-card-sub">
-              {compact ? 'Previews stay active while you work. Video remains on this device.' : 'Local person detection and zone occupancy across configured camera views.'}
+              {compact ? 'Your camera views' : 'Connect a camera to track equipment.'}
             </p>
           </div>
         </div>
@@ -97,14 +110,11 @@ export function CameraGridCard({
         compact ? null : (
           <div className="gf-empty-box">
             <CameraIcon size={24} />
-            <p className="gf-empty-title">No camera sources running</p>
-            <p className="gf-empty-desc">
-              Video stays on this device. Add a webcam or a labeled prerecorded video in
-              setup to run person detection and zone mapping.
-            </p>
+            <p className="gf-empty-title">No cameras yet</p>
+            <p className="gf-empty-desc">Add a camera to get started.</p>
             <button type="button" className="gf-btn gf-btn--primary" onClick={onAddCamera}>
               <PlusIcon size={16} />
-              <span>Configure Camera Source</span>
+              <span>Add camera</span>
             </button>
           </div>
         )
@@ -120,9 +130,9 @@ export function CameraGridCard({
                   <strong>{camera.name}</strong>
                   <span className="gf-source-chip">{camera.mode.toUpperCase()}</span>
                 </div>
-                <span className={`gf-health-tag gf-health-tag--${camera.health}`}>
+              <span className={`gf-health-tag gf-health-tag--${camera.health}`}>
                   <span className="gf-dot" aria-hidden="true" />
-                  {camera.health}
+                  {camera.health === 'online' ? 'Ready' : camera.health === 'starting' ? 'Starting' : camera.health === 'degraded' ? 'Check camera' : 'Offline'}
                 </span>
               </div>
 
@@ -137,13 +147,8 @@ export function CameraGridCard({
 
               <div className="gf-camera-foot">
                 <div className="gf-camera-meta">
-                  <span>{camera.zoneIds.length} zones</span>
-                  <span>
-                    {camera.inferenceFps !== null
-                      ? `${camera.inferenceFps.toFixed(1)} FPS`
-                      : 'FPS —'}
-                  </span>
-                  <span>Frame: {formatAgeMs(camera.lastFrameAgeMs)}</span>
+                    <span>{camera.zoneIds.length} {camera.zoneIds.length === 1 ? 'zone' : 'zones'}</span>
+                    <span>{formatAgeMs(camera.lastFrameAgeMs)}</span>
                 </div>
                 <div className="gf-camera-btns">
                   <button
@@ -152,7 +157,7 @@ export function CameraGridCard({
                     onClick={() => onEditZones(camera.id)}
                   >
                     <SlidersIcon size={15} />
-                    <span>Edit Zones</span>
+                    <span>Map zones</span>
                   </button>
                   <button
                     type="button"
@@ -209,9 +214,9 @@ export function EquipmentStatusCard({
             <DumbbellIcon size={18} />
           </span>
           <div>
-            <h2 id="gf-equipment-heading">Equipment Status</h2>
+            <h2 id="gf-equipment-heading">Equipment</h2>
             <p className="gf-card-sub">
-              Canonical status per physical machine ({machines.length} unique).
+              {machines.length} {machines.length === 1 ? 'station' : 'stations'}
             </p>
           </div>
         </div>
@@ -227,7 +232,7 @@ export function EquipmentStatusCard({
         <div className="gf-empty-box gf-empty-box--compact">
           <p className="gf-empty-title">No equipment registered</p>
           <p className="gf-empty-desc">
-            Register machines in setup to track fused status and utilization.
+            Add equipment in setup to see availability.
           </p>
         </div>
       ) : expandedAll ? (
@@ -237,7 +242,7 @@ export function EquipmentStatusCard({
               type="search"
               className="gf-input"
               aria-label="Filter equipment"
-              placeholder="Search machine name, ID, or zone…"
+              placeholder="Search equipment…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -264,10 +269,9 @@ export function EquipmentStatusCard({
           <table className="gf-table">
             <thead>
               <tr>
-                <th scope="col">Machine</th>
+                <th scope="col">Equipment</th>
                 <th scope="col">Status</th>
-                <th scope="col">Source</th>
-                <th scope="col">Observed</th>
+                <th scope="col">Usage</th>
                 <th scope="col">Actions</th>
               </tr>
             </thead>
@@ -282,21 +286,14 @@ export function EquipmentStatusCard({
                         <div>
                           <div className="gf-machine-name">{machine.name}</div>
                           <div className="gf-machine-meta">
-                            {machine.id}
-                            {machine.location ? ` · ${machine.location}` : ''}
+                            {machine.location ?? ''}
                           </div>
                         </div>
                       </div>
                     </th>
                     <td>
                       <StatusPill status={machine.status} />
-                      <div className="gf-table-reason">{machine.reason}</div>
-                    </td>
-                    <td>
-                      <span className="gf-meta-mono">{machine.source}</span>
-                      <div className="gf-machine-meta">
-                        {formatAgeMs(machine.lastObservedAgeMs)}
-                      </div>
+                      <div className="gf-table-reason">{friendlyReason(machine.reason)}</div>
                     </td>
                     <td className="gf-num">
                       {util && util.utilization !== null
@@ -356,8 +353,7 @@ export function EquipmentStatusCard({
                     <span className="gf-equip-text">
                       <span className="gf-machine-name">{machine.name}</span>
                       <span className="gf-machine-meta">
-                        {machine.id}
-                        {machine.location ? ` · ${machine.location}` : ''}
+                        {machine.location ?? ''}
                       </span>
                     </span>
                   </span>
@@ -372,11 +368,11 @@ export function EquipmentStatusCard({
 
                 {isOpen && (
                   <div className="gf-equip-detail">
-                    <p className="gf-detail-reason">{machine.reason}</p>
+                    <p className="gf-detail-reason">{friendlyReason(machine.reason)}</p>
                     <dl className="gf-detail-grid">
                       <div>
                         <dt>Source</dt>
-                        <dd>{machine.source}</dd>
+                        <dd>{sourceLabel(machine.source)}</dd>
                       </div>
                       <div>
                         <dt>Evidence age</dt>
@@ -384,7 +380,7 @@ export function EquipmentStatusCard({
                       </div>
                       <div>
                         <dt>Conflict</dt>
-                        <dd>{machine.conflict ? 'Yes (held Unknown)' : 'None'}</dd>
+                        <dd>{machine.conflict ? 'Views disagree' : 'None'}</dd>
                       </div>
                       <div>
                         <dt>Observed usage</dt>
@@ -480,8 +476,7 @@ export function EventsCard({
               <div className="gf-event-main">
                 <div className="gf-event-machine">
                   <ActivityIcon size={15} />
-                  <strong>{machineName.get(event.equipmentId) ?? event.equipmentId}</strong>
-                  <span className="gf-machine-meta">{event.equipmentId}</span>
+                  <strong>{machineName.get(event.equipmentId) ?? 'Equipment'}</strong>
                 </div>
                 <div className="gf-event-transition">
                   <span className={`gf-mini-status gf-mini-status--${event.previous}`}>
@@ -526,10 +521,8 @@ export function AnalyticsCard({
             <ChartIcon size={18} />
           </span>
           <div>
-            <h2 id="gf-analytics-heading">Owner Analytics</h2>
-            <p className="gf-card-sub">
-              Measured utilization (occupied / known seconds) and observation coverage.
-            </p>
+            <h2 id="gf-analytics-heading">Analytics</h2>
+            <p className="gf-card-sub">Usage measured from camera updates.</p>
           </div>
         </div>
         <span className="gf-inline-tag">Session Measured</span>
@@ -539,8 +532,7 @@ export function AnalyticsCard({
         <div className="gf-empty-box gf-empty-box--compact">
           <p className="gf-empty-title">Awaiting observation samples</p>
           <p className="gf-empty-desc">
-            Start a camera or manual observation to measure per-machine utilization and
-            coverage. Active member counts and wait-time savings are not inferred in P0.
+            Start a camera to see usage here.
           </p>
         </div>
       ) : (
@@ -570,8 +562,7 @@ export function AnalyticsCard({
                   <li key={row.equipmentId} className="gf-util-item">
                     <div className="gf-util-top">
                       <span>
-                        <strong>{machine?.name ?? row.equipmentId}</strong>{' '}
-                        <span className="gf-machine-meta">{row.equipmentId}</span>
+                        <strong>{machine?.name ?? 'Equipment'}</strong>
                       </span>
                       <span className="gf-num">
                         {row.utilization !== null
@@ -586,7 +577,7 @@ export function AnalyticsCard({
                     <div
                       className="gf-stacked-bar"
                       role="img"
-                      aria-label={`${machine?.name ?? row.equipmentId}: ${Math.round(row.occupiedSeconds)}s occupied, ${Math.round(availSec)}s available, ${Math.round(row.unknownSeconds)}s unknown`}
+                      aria-label={`${machine?.name ?? 'Equipment'}: ${Math.round(row.occupiedSeconds)}s occupied, ${Math.round(availSec)}s available, ${Math.round(row.unknownSeconds)}s unknown`}
                     >
                       <span className="gf-seg-occ" style={{ width: `${occPct}%` }} />
                       <span className="gf-seg-avail" style={{ width: `${availPct}%` }} />
@@ -673,10 +664,8 @@ export function ZoneCoverageCard({
             <LayersIcon size={18} />
           </span>
           <div>
-            <h2 id="gf-zones-heading">Zone Mapping & Coverage</h2>
-            <p className="gf-card-sub">
-              Schematic equipment layout (non-geometric) and linked camera count.
-            </p>
+            <h2 id="gf-zones-heading">Zones</h2>
+            <p className="gf-card-sub">Where each station is seen.</p>
           </div>
         </div>
         <button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={onManageZones}>
@@ -705,12 +694,12 @@ export function ZoneCoverageCard({
                   onClick={() => onSelectEquipment(machine.id)}
                 >
                   <span className="gf-floor-zone-top">
-                    <span className="gf-floor-id">{machine.id}</span>
+                    <span className="gf-floor-id">{machine.location ?? machine.category}</span>
                     <span className="gf-floor-cam-tag">
                       <CameraIcon size={13} />
                       <span>
                         {noSource
-                          ? 'No fresh evidence'
+                          ? 'Waiting for camera'
                           : machine.source === 'manual'
                             ? 'Manual'
                             : 'Mapped'}
@@ -765,7 +754,7 @@ export function AlertsCard({
           <div>
             <h2 id="gf-alerts-heading">Alerts & Coverage Actions</h2>
             <p className="gf-card-sub">
-              Actionable diagnostics derived from current camera and equipment state.
+              Quick actions from the latest camera updates.
             </p>
           </div>
         </div>

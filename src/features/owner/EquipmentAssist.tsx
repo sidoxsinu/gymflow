@@ -133,10 +133,10 @@ export function EquipmentAssist({ session }: { session: OwnerSession }) {
       if (session.config.cameras.some((c) => c.id === nextFrame.cameraId)) {
         session.selectedCameraId = nextFrame.cameraId; session.notify();
       }
-      setMessage(result.suggestions.length ? 'Review every suggestion. Confirm individually or confirm all to register equipment.' : 'No equipment suggestions returned. Add only what you can verify using manual presets.');
+      setMessage(result.suggestions.length ? 'Review the suggestions, then add them.' : 'No equipment found. Add a station below.');
       setFrame(null); setConsent(readVisionConsent());
     } catch (error) {
-      if (request.current === controller) setMessage(controller.signal.aborted ? 'Scan stopped or timed out. No equipment was changed.' : error instanceof Error ? error.message : 'Scan unavailable. Use manual presets.');
+      if (request.current === controller) setMessage(controller.signal.aborted ? 'Scan stopped. Nothing changed.' : error instanceof Error ? error.message : 'Scan unavailable. Add a station below.');
     } finally {
       clearTimeout(timeout);
       if (request.current === controller) { request.current = null; setScanning(false); }
@@ -152,7 +152,7 @@ export function EquipmentAssist({ session }: { session: OwnerSession }) {
     if (!nextFrame) return;
     setFrame(nextFrame);
     if (!consent) {
-      setMessage('Allow one camera still to be sent for equipment suggestions, then tap Scan again.');
+      setMessage('Allow one camera image, then tap Scan again.');
       return;
     }
     await scanFrame(nextFrame);
@@ -160,38 +160,38 @@ export function EquipmentAssist({ session }: { session: OwnerSession }) {
   function update(id: string, next: Partial<Draft>) { setDrafts((items) => items.map((item) => item.id === id ? { ...item, ...next } : item)); }
   return <section className="gf-equipment-assist" aria-label="Camera equipment setup">
     <div className="gf-equipment-assist__heading">
-      <div><h3>Identify equipment in this camera</h3><p className="gf-hint">Scan one fresh frame, confirm the stations you can see, then draw their zones. Live occupancy still comes from local person detection.</p></div>
-      <span className={`gf-setup-status ${enabled ? 'is-ready' : ''}`}>{enabled ? 'AI ready' : 'Manual setup'}</span>
+      <div><h3>Find equipment</h3><p className="gf-hint">Scan the camera or add a station.</p></div>
+      <span className={`gf-setup-status ${enabled ? 'is-ready' : ''}`}>{enabled ? 'Ready' : 'Manual'}</span>
     </div>
     <div className="gf-equipment-assist__primary-actions">
-      <button type="button" className="gf-btn gf-btn--primary" disabled={!cameraId || scanning} onClick={() => { if (!enabled) setMessage('AI scan is unavailable. Open “More ways to add” and choose a manual equipment preset.'); else void scanCurrentCamera(); }}>
+      <button type="button" className="gf-btn gf-btn--primary" disabled={!cameraId || scanning} onClick={() => { if (!enabled) setMessage('AI scan is unavailable. Add a station below.'); else void scanCurrentCamera(); }}>
         {scanning ? 'Identifying equipment…' : enabled ? 'Scan current camera' : 'Choose equipment manually'}
       </button>
       {!cameraId && <span className="gf-hint">Connect a device camera above first.</span>}
-      {enabled && !consent && <label className="gf-equipment-consent"><input type="checkbox" checked={consent} disabled={scanning} onChange={(event) => { setConsent(event.target.checked); if (event.target.checked) saveVisionConsent(); }} />Allow one still frame to be sent to OpenAI for setup suggestions</label>}
+      {enabled && !consent && <label className="gf-equipment-consent"><input type="checkbox" checked={consent} disabled={scanning} onChange={(event) => { setConsent(event.target.checked); if (event.target.checked) saveVisionConsent(); }} />Allow one camera image for setup</label>}
     </div>
-    <details className="gf-equipment-assist__more"><summary>More ways to add or review equipment</summary>
-    <p className="gf-hint">{availability} Manual presets are always available. AI suggestions are tentative and never set occupancy.</p>
-    <label>Camera for mapping<select value={cameraId} disabled={scanning} onChange={(event) => { session.selectedCameraId = event.target.value; session.notify(); setFrame(null); setConsent(false); }}>
+    <details className="gf-equipment-assist__more"><summary>Add manually</summary>
+    <p className="gf-hint">{availability}</p>
+    <label>Camera<select value={cameraId} disabled={scanning} onChange={(event) => { session.selectedCameraId = event.target.value; session.notify(); setFrame(null); setConsent(false); }}>
       {!cameraId && <option value="">Start or configure a camera first</option>}
       {session.config.cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name} · {camera.mode.toUpperCase()}</option>)}
     </select></label>
-    <p className="gf-hint">Manual presets — owner selected, not AI recognition</p>
+    <p className="gf-hint">Quick add</p>
     <div className="gf-equipment-presets">{presets.map((preset) => <button key={preset.name} type="button" disabled={drafts.length >= 12 || scanning}
       onClick={() => { setDrafts((items) => [...items, draft(preset, 'manual')]); setMessage(null); }}>{preset.name}</button>)}</div>
-    <details><summary>Upload a different gym photo</summary>
-      <p className="gf-hint">{availability} Live person detection runs locally and does not recognize gym equipment.</p>
+    <details><summary>Use a photo</summary>
+      <p className="gf-hint">Use one photo. Video stays on this device.</p>
       {enabled && <>
-        <p className="gf-hint">Capture a camera still or upload one gym floor photo. Sending shares that single image with OpenAI (api.openai.com). Continuous video is never sent; suggestions always require your confirmation.</p>
+        <p className="gf-hint">Only this image is sent for suggestions.</p>
         <div className="gf-form-row">
           <button type="button" disabled={scanning || !cameraId} onClick={capture}>Capture still for review</button>
           <label>Upload gym photo<input type="file" accept="image/*" disabled={scanning} onChange={(event) => { void loadPhoto(event.target.files?.[0] ?? null); event.target.value = ''; }} /></label>
         </div>
         {frame && <div className="gf-equipment-scan">
-          <img src={frame.dataUrl} alt={`Local ${frame.mode} still awaiting explicit submission to OpenAI`} />
+          <img src={frame.dataUrl} alt={`Preview of ${frame.mode} setup image`} />
           <span className="gf-hint">{frame.mode === 'photo' ? 'Uploaded gym photo' : `${frame.mode.toUpperCase()} still · camera ${session.config.cameras.find((camera) => camera.id === frame.cameraId)?.name ?? frame.cameraId}`}</span>
-          <label className="gf-equipment-consent"><input type="checkbox" checked={consent} disabled={scanning} onChange={(event) => setConsent(event.target.checked)} />I have permission to send this still to OpenAI for equipment suggestions.</label>
-          <div className="gf-form-row"><button type="button" disabled={!consent || scanning} onClick={() => { void scan(); }}>{scanning ? 'Analyzing this still…' : 'Send this still to OpenAI'}</button>
+          <label className="gf-equipment-consent"><input type="checkbox" checked={consent} disabled={scanning} onChange={(event) => setConsent(event.target.checked)} />I have permission to use this image for suggestions.</label>
+          <div className="gf-form-row"><button type="button" disabled={!consent || scanning} onClick={() => { void scan(); }}>{scanning ? 'Finding equipment…' : 'Find equipment'}</button>
             <button type="button" onClick={() => { request.current?.abort(); setFrame(null); setConsent(false); }}>Discard still{scanning ? ' / stop request' : ''}</button></div>
         </div>}
       </>}
@@ -223,11 +223,11 @@ export function EquipmentAssist({ session }: { session: OwnerSession }) {
       <strong>{item.source === 'AI' ? 'AI suggestion · needs confirmation' : 'Manual preset'}: {item.name}</strong>
       {(item.locationHint || item.suggestedZone) && <p className="gf-hint">{item.locationHint ? `Location hint: ${item.locationHint}` : ''}{item.locationHint && item.suggestedZone ? ' · ' : ''}{item.suggestedZone ? `Suggested zone: (${item.suggestedZone.x.toFixed(2)}, ${item.suggestedZone.y.toFixed(2)}, ${item.suggestedZone.w.toFixed(2)}×${item.suggestedZone.h.toFixed(2)})` : ''}</p>}
       <div className="gf-form-row"><label>Physical equipment<select value={item.equipmentId} onChange={(event) => update(item.id, { equipmentId: event.target.value })}>
-        <option value="">Create a new physical machine</option>{session.config.equipment.map((equipment) => <option key={equipment.id} value={equipment.id}>{equipment.name} · {equipment.id}</option>)}
+        <option value="">Create a new station</option>{session.config.equipment.map((equipment) => <option key={equipment.id} value={equipment.id}>{equipment.name}</option>)}
       </select></label>
         {!item.equipmentId && <><label>Correct equipment name<input required maxLength={120} value={item.name} onChange={(event) => update(item.id, { name: event.target.value })} /></label>
           <label>Category<select value={item.category} onChange={(event) => update(item.id, { category: event.target.value as Suggestion['category'] })}><option value="strength">Strength</option><option value="cardio">Cardio</option><option value="accessory">Accessory</option></select></label></>}
-        <button type="submit" disabled={scanning}>{cameraId ? 'Confirm & map zone' : 'Add to registry'}</button>
+        <button type="submit" disabled={scanning}>{cameraId ? 'Add & map' : 'Add station'}</button>
         <button type="button" onClick={() => setDrafts((items) => items.filter((candidate) => candidate.id !== item.id))}>Dismiss</button>
       </div>
     </form>)}

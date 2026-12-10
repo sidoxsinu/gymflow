@@ -48,20 +48,14 @@ export function ConnectionPill({
   );
 }
 
-export function ModeNotice({ mode, compact = false }: { mode: Mode; compact?: boolean }) {
+export function ModeNotice({ mode }: { mode: Mode; compact?: boolean }) {
   if (mode === 'live') return null;
   const text =
     mode === 'simulated'
-      ? compact
-        ? 'SIMULATED test fixture — not live camera evidence.'
-        : 'SIMULATED mode — synthetic test fixture, no live camera evidence or gym measurements.'
+      ? 'SIMULATED · sample data'
       : mode === 'mixed-demo'
-        ? compact
-          ? 'MIXED DEMO — live & recorded feeds are not contemporaneous.'
-          : 'MIXED DEMO — combining live and prerecorded views for ID fusion; not simultaneous.'
-        : compact
-          ? 'RECORDED fallback — analyzing local video, not live feeds.'
-          : 'RECORDED mode — analyzing local prerecorded video files rather than live cameras.';
+        ? 'MIXED DEMO · live + recorded'
+        : 'RECORDED · not live';
 
   return (
     <div className="gf-mode-notice" role="status">

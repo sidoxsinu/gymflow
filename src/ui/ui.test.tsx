@@ -167,9 +167,9 @@ describe('UI formatting and pure summary derivation', () => {
 describe('OwnerView rendering and contract compliance', () => {
   it('renders honest empty states, simulated mode notice, and setup slot without fake metrics', () => {
     const html = renderToStaticMarkup(<OwnerView {...baseOwnerProps()} />);
-    expect(html).toContain('Operations Overview');
-    expect(html).toContain('SIMULATED mode');
-    expect(html).toContain('No camera sources running');
+    expect(html).toContain('Dashboard');
+    expect(html).toContain('SIMULATED · sample data');
+    expect(html).toContain('No cameras yet');
     expect(html).toContain('Awaiting observation samples');
     expect(html).toContain('Setup slot');
     expect(html).not.toContain('Active Members');

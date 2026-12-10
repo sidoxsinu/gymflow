@@ -174,12 +174,12 @@ export function MemberHomeTab({
             <SemicircleGauge
               ratio={progressRatio}
               centerValue={plan ? `${completedCount} / ${totalCount}` : '0 / 0'}
-              centerLabel="Exercises done"
+              centerLabel="Done"
               bottomNote={
                 !plan
-                  ? 'Choose a routine in Plan to get started'
+                  ? 'Create a plan to start'
                   : allCompleted
-                    ? 'All planned exercises completed'
+                    ? 'Workout complete'
                     : `${formatDurationSeconds(remainingSeconds)} remaining`
               }
             />
@@ -201,7 +201,7 @@ export function MemberHomeTab({
           </section>
 
           {isHome ? (
-            <section className="gf-m-card"><h2>Home workout</h2><p className="gf-m-subtitle">Your declared equipment and space guide this local workout. No camera or gym connection is required.</p><button type="button" className="gf-btn gf-btn--secondary" onClick={onOpenPlan}>{plan ? 'Edit Home Setup' : 'Set Up Home Workout'}</button></section>
+            <section className="gf-m-card"><h2>Home workout</h2><button type="button" className="gf-btn gf-btn--secondary" onClick={onOpenPlan}>{plan ? 'Edit setup' : 'Set up home'}</button></section>
           ) : (
           <section className="gf-m-section" aria-labelledby="gf-live-equip-title">
             <div className="gf-m-section-head">
@@ -211,7 +211,7 @@ export function MemberHomeTab({
 
             {machines.length === 0 ? (
               <div className="gf-m-card gf-m-empty">
-                <p>No live equipment status received yet. Check gym analyzer connection.</p>
+                <p>No equipment yet.</p>
               </div>
             ) : (
               <ul className="gf-m-card gf-m-equip-list">
@@ -244,22 +244,19 @@ export function MemberHomeTab({
           <section className="gf-m-card" aria-labelledby="gf-progress-heading">
             <div className="gf-m-card-head">
               <div>
-                <h2 id="gf-progress-heading">Measured Session Progress</h2>
-                <p className="gf-m-subtitle">
-                  Local timestamps recorded on this device for your active session.
-                </p>
+                <h2 id="gf-progress-heading">Progress</h2>
               </div>
             </div>
 
             {!plan ? (
               <div className="gf-m-empty-inline">
-                <p>No session started yet. Create a plan to track completed exercises.</p>
+                <p>Create a plan to track your workout.</p>
                 <button
                   type="button"
                   className="gf-btn gf-btn--secondary"
                   onClick={onOpenPlan}
                 >
-                  Open Plan Builder
+                  Create plan
                 </button>
               </div>
             ) : (
