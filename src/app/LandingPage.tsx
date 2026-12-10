@@ -1,11 +1,8 @@
-import { useGym } from './gym-client.js';
 import { BrandWordmark } from '../ui/components.js';
 import { CameraIcon, ChevronRightIcon, DumbbellIcon, HomeIcon, PlayIcon } from '../ui/icons.js';
 import '../ui/ui.css';
 
 export default function LandingPage({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const { gym, loaded } = useGym();
-
   return (
     <div className="gf-landing">
       <header className="gf-landing-header">
@@ -14,13 +11,13 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
           <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/exercises')}>
             Exercises
           </button>
-          <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/demo')}>
-            Interactive Demo
+              <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/demo')}>
+            Explore Sample
           </button>
           <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/owner')}>
             Owner Console
           </button>
-          <button type="button" className="gf-btn gf-btn--primary gf-btn--sm" onClick={() => onNavigate('/workout')}>
+              <button type="button" className="gf-btn gf-btn--primary gf-btn--sm" onClick={() => onNavigate('/workout')}>
             Member App
           </button>
         </nav>
@@ -35,19 +32,15 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
               GymFlow pairs privacy-first camera occupancy detection with adaptive member routing so athletes skip busy machines and gym owners see measured station demand.
             </p>
             <div className="gf-landing-cta-row">
-              <button type="button" className="gf-btn gf-btn--primary" onClick={() => onNavigate('/demo')}>
+              <button type="button" className="gf-btn gf-btn--primary" onClick={() => onNavigate('/owner')}>
                 <PlayIcon size={16} />
-                <span>Launch Interactive Demo</span>
+                <span>Set up your gym</span>
               </button>
-              <button type="button" className="gf-btn gf-btn--secondary" onClick={() => onNavigate('/exercises')}>
-                <span>Browse Exercise Library</span>
+              <button type="button" className="gf-btn gf-btn--secondary" onClick={() => onNavigate('/demo')}>
+                <span>Explore the sample</span>
               </button>
             </div>
-            <p className="gf-landing-status" role="status">
-              {loaded && gym
-                ? `Active demo gym ready: ${gym.name}${gym.location ? ` · ${gym.location}` : ''}`
-                : 'No account setup required to explore the interactive sandbox or Home mode.'}
-            </p>
+            <p className="gf-landing-status" role="status">Create a gym, invite members with a secure QR link, or explore the isolated sample workspace.</p>
           </div>
         </section>
 
@@ -62,8 +55,8 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
               Scan your gym QR code or join in seconds, see live station availability, auto-reroute around occupied machines, and track sets &amp; rest timers.
             </p>
             <div className="gf-landing-card-actions">
-              <button type="button" className="gf-btn gf-btn--primary gf-btn--full" onClick={() => onNavigate(gym ? `/workout?join=${gym.joinCode}` : '/workout')}>
-                <span>{gym ? `Join ${gym.name}` : 'Open Member App'}</span>
+              <button type="button" className="gf-btn gf-btn--primary gf-btn--full" onClick={() => onNavigate('/workout')}>
+                <span>Open Member App</span>
                 <ChevronRightIcon size={16} />
               </button>
             </div>
