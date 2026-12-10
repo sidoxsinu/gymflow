@@ -5,6 +5,7 @@ import type { ErrorRequestHandler, Response } from 'express';
 import { analyzerSnapshotSchema, SSE_HEARTBEAT_MS } from '../shared/api.js';
 import { createRelay, ProducerConflict } from './relay.js';
 import type { Relay } from './relay.js';
+import { getModelAsset, validModelFile } from './model.js';
 
 export interface AppOptions {
   token: string; relay?: Relay; staticDirectory?: string;
@@ -27,6 +28,16 @@ export function createApp(options: AppOptions) {
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   app.get('/api/health', (_req, res) => { res.json(relay.heartbeat()); });
   app.get('/api/snapshot', (_req, res) => { res.json(relay.snapshot()); });
+  app.get('/api/model/:file', async (req, res) => {
+    const file = req.params.file;
+    if (!validModelFile(file)) { res.status(404).json({ error: 'Unknown model asset' }); return; }
+    try {
+      const asset = await getModelAsset(file);
+      res.set('Cache-Control', 'public, max-age=86400').type(file === 'model.json' ? 'application/json' : 'application/octet-stream').send(asset);
+    } catch {
+      res.status(503).json({ error: 'Pretrained model unavailable. Connect the Mac to internet once, then retry model loading.' });
+    }
+  });
   app.post('/api/analyzer/snapshot', (req, res, next) => {
     const authorization = req.get('authorization') ?? '';
     const provided = createHash('sha256').update(authorization.startsWith('Bearer ') ? authorization.slice(7) : '').digest();

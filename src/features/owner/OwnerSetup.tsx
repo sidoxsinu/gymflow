@@ -1,0 +1,112 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import type { Equipment, Zone } from '../../../shared/domain.js';
+import { rectSchema } from '../../../shared/domain.js';
+import type { Mode } from '../../../shared/api.js';
+import type { OwnerSession } from './session.js';
+
+function fields(event: FormEvent<HTMLFormElement>) { event.preventDefault(); return new FormData(event.currentTarget); }
+export function OwnerSetup({ session }: { session: OwnerSession }) {
+  const [token, setToken] = useState('');
+  const [slot, setSlot] = useState('');
+  const [device, setDevice] = useState('');
+  const [name, setName] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const selected = session.selectedCameraId;
+  function setSelection(id: string) { session.selectedCameraId = id || null; session.notify(); }
+  return <div className="gf-owner-setup">
+    <div className="gf-setup-heading"><h2>Analyzer setup</h2><button type="button" onClick={() => { session.setupOpen = !session.setupOpen; session.notify(); }}>{session.setupOpen ? 'Hide settings' : 'Show settings'}</button></div>
+    <p className="gf-hint">{session.modelState} · {session.publisherState}</p>
+    {session.setupOpen && <>
+      <p className="gf-hint">Video stays on this Mac. Only equipment status is shared. Seeded machine names are demo configuration, not evidence. Keep this tab open and the Mac awake.</p>
+      {(session.error || localError) && <p role="alert">{localError ?? session.error}</p>}
+      <form onSubmit={(event) => { event.preventDefault(); session.connect(token); setToken(''); }} className="gf-form-row">
+        <label>Owner analyzer key<input aria-label="Owner analyzer key" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} placeholder="From this Mac's private .env" /></label>
+        <button type="submit">Connect relay</button>
+        {session.publishing && <button type="button" onClick={() => session.disconnect()}>Disconnect relay</button>}
+      </form>
+      <label>Evidence mode<select value={session.mode} onChange={(event) => session.setMode(event.target.value as Mode)}>
+        <option value="live">LIVE — recorded feeds excluded</option><option value="recorded">RECORDED — live feeds excluded</option><option value="mixed-demo">MIXED DEMO — non-contemporaneous sources</option>
+      </select></label>
+      {session.mode === 'mixed-demo' && <p role="status">MIXED DEMO: live and prerecorded views are not simultaneous. This mode demonstrates ID merging, not live effectiveness.</p>}
+      <fieldset><legend>Camera sources</legend>
+        <div className="gf-form-row"><button type="button" disabled={session.busy} onClick={() => { void session.refreshDevices(); }}>Allow camera & refresh devices</button>
+          <button type="button" onClick={() => { void session.ensureDetector(); }}>Load / retry person detector</button></div>
+        <form onSubmit={(event) => { event.preventDefault(); if (!device) { setLocalError('Select an available camera device first.'); return; } setLocalError(null); void session.addCamera(slot, name, { deviceId: device }); }}>
+          <div className="gf-form-row">
+            <label>Camera slot<select value={slot} onChange={(event) => { setSlot(event.target.value); setName(session.config.cameras.find((item) => item.id === event.target.value)?.name ?? ''); }}>
+              <option value="">New camera slot</option>{session.config.cameras.filter((item) => !session.cameras.has(item.id)).map((item) => <option key={item.id} value={item.id}>{item.name} (reconnect saved mappings)</option>)}
+            </select></label>
+            <label>Source name<input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} placeholder="Front camera" /></label>
+            <label>Local video device<select value={device} onChange={(event) => setDevice(event.target.value)}><option value="">Select camera</option>{session.devices.map((item, index) => <option key={item.deviceId} value={item.deviceId}>{item.label || `Camera ${index + 1}`}</option>)}</select></label>
+            <button type="submit" disabled={session.busy}>Start live camera</button>
+          </div>
+        </form>
+        <div className="gf-form-row">
+          <label>Consented local recording<input type="file" accept="video/*" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>
+          <button type="button" disabled={session.busy || !file} onClick={() => { if (file) void session.addCamera(slot, name || 'Prerecorded view', { file }); }}>Start RECORDED fallback</button>
+        </div>
+        <p className="gf-hint">Recordings are not uploaded. Select RECORDED mode to use recorded evidence; LIVE excludes it. Reconnect saved slots after reload.</p>
+        {session.config.cameras.map((camera) => {
+          const runtime = session.cameras.get(camera.id);
+          return <div key={camera.id} className="gf-source-controls"><strong>{camera.name}</strong> <span>{camera.mode.toUpperCase()} · {runtime?.health ?? 'offline'}</span>
+            {runtime?.error && <p role="alert">{runtime.error}</p>}
+            {runtime && <><label><input type="checkbox" checked={runtime.obstructed} onChange={(event) => session.setObstructed(camera.id, event.target.checked)} />View obstructed / unreliable</label>
+              {runtime.mode === 'recorded' && <button type="button" onClick={() => { if (runtime.video.paused) void runtime.video.play().catch(() => { session.error = 'Playback failed; choose another recording'; session.notify(); }); else runtime.video.pause(); }}>{runtime.video.paused ? 'Play recording' : 'Pause recording'}</button>}
+              <button type="button" onClick={() => session.stopCamera(camera.id)}>Stop source</button></>}
+            <button type="button" onClick={() => { setSelection(camera.id); session.selectedEquipmentId ??= session.config.equipment[0]?.id ?? null; }}>Map zones</button>
+            <button type="button" onClick={() => { if (window.confirm(`Remove ${camera.name} and its zone mappings?`)) session.removeCameraSlot(camera.id); }}>Remove slot</button>
+          </div>;
+        })}
+      </fieldset>
+      <fieldset><legend>Equipment registry</legend>
+        {session.config.equipment.map((equipment) => <EquipmentRow key={equipment.id} equipment={equipment} session={session} />)}
+        <form className="gf-form-row" onSubmit={(event) => {
+          const form = event.currentTarget; const data = fields(event);
+          const equipment: Equipment = { id: `M-${crypto.randomUUID()}`, name: String(data.get('name') ?? '').trim(), category: 'strength', location: String(data.get('location') ?? '').trim() };
+          if (!equipment.name) return;
+          session.updateConfig({ ...session.config, equipment: [...session.config.equipment, equipment] }); form.reset();
+        }}><label>New equipment name<input name="name" required maxLength={120} /></label><label>Location<input name="location" maxLength={120} /></label><button type="submit">Add equipment</button></form>
+      </fieldset>
+      <fieldset><legend>Zone mapping</legend>
+        <div className="gf-form-row"><label>Camera to map<select value={selected ?? ''} onChange={(event) => setSelection(event.target.value)}><option value="">Select camera</option>{session.config.cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name}</option>)}</select></label>
+          <label>Canonical equipment for drawing<select value={session.selectedEquipmentId ?? ''} onChange={(event) => { session.selectedEquipmentId = event.target.value || null; session.notify(); }}><option value="">Select equipment</option>{session.config.equipment.map((equipment) => <option key={equipment.id} value={equipment.id}>{equipment.name} · {equipment.id}</option>)}</select></label></div>
+        <p className="gf-hint">Draw directly over the selected camera preview. Use the same equipment ID across distinct camera views. Zones should cover actual use, not corridors. Flag obstruction instead of treating it as empty.</p>
+        {session.config.zones.filter((zone) => zone.cameraId === selected).map((zone) => <ZoneRow key={`${zone.id}-${JSON.stringify(zone.rect)}`} zone={zone} session={session} />)}
+        {selected && session.selectedEquipmentId && <button type="button" onClick={() => session.saveZone({ id: `Z-${crypto.randomUUID()}`, cameraId: selected, equipmentId: session.selectedEquipmentId!, rect: { x: 0.1, y: 0.1, w: 0.3, h: 0.5 }, enabled: true })}>Add rectangle using numeric fields</button>}
+      </fieldset>
+      <button type="button" onClick={() => { if (window.confirm('Stop all sources and reset equipment, zones and session metrics to the demo registry?')) session.reset(); }}>Reset local demo configuration</button>
+    </>}
+  </div>;
+}
+function EquipmentRow({ equipment, session }: { equipment: Equipment; session: OwnerSession }) {
+  return <form className="gf-equipment-edit" onSubmit={(event) => {
+    const data = fields(event);
+    session.updateConfig({ ...session.config, equipment: session.config.equipment.map((item) => item.id === equipment.id ? { ...item, name: String(data.get('name')).trim(), location: String(data.get('location')).trim() } : item) });
+  }}><span className="gf-hint">{equipment.id}</span><div className="gf-form-row">
+    <label>Name<input name="name" defaultValue={equipment.name} required maxLength={120} /></label><label>Location<input name="location" defaultValue={equipment.location ?? ''} maxLength={120} /></label>
+    <button type="submit">Save</button><button type="button" onClick={() => {
+      if (window.confirm(`Remove ${equipment.name} and linked zones?`)) session.updateConfig({ ...session.config, equipment: session.config.equipment.filter((item) => item.id !== equipment.id), zones: session.config.zones.filter((zone) => zone.equipmentId !== equipment.id) });
+    }}>Remove</button>
+    <button type="button" disabled={!session.publishing} onClick={() => session.report(equipment.id, 'available')}>Report available · 2 min</button>
+    <button type="button" disabled={!session.publishing} onClick={() => session.report(equipment.id, 'occupied')}>Report occupied · 2 min</button>
+    <button type="button" onClick={() => session.clearReport(equipment.id)}>Clear report</button>
+  </div></form>;
+}
+function ZoneRow({ zone, session }: { zone: Zone; session: OwnerSession }) {
+  const [error, setError] = useState<string | null>(null);
+  const other = session.config.zones.some((item) => item.id !== zone.id && item.cameraId === zone.cameraId && item.equipmentId !== zone.equipmentId
+    && Math.max(item.rect.x, zone.rect.x) < Math.min(item.rect.x + item.rect.w, zone.rect.x + zone.rect.w)
+    && Math.max(item.rect.y, zone.rect.y) < Math.min(item.rect.y + item.rect.h, zone.rect.y + zone.rect.h));
+  return <form onSubmit={(event) => {
+    const data = fields(event); const parsed = rectSchema.safeParse(Object.fromEntries(['x', 'y', 'w', 'h'].map((key) => [key, Number(data.get(key))])));
+    if (!parsed.success) { setError('Rectangle must fit within 0–1 normalized frame coordinates.'); return; }
+    setError(null); session.saveZone({ ...zone, equipmentId: String(data.get('equipment')), enabled: data.get('enabled') === 'on', rect: parsed.data });
+  }} className="gf-zone-edit"><div className="gf-form-row">
+    <label>Equipment<select name="equipment" defaultValue={zone.equipmentId}>{session.config.equipment.map((equipment) => <option key={equipment.id} value={equipment.id}>{equipment.name}</option>)}</select></label>
+    {(['x', 'y', 'w', 'h'] as const).map((key) => <label key={key}>{key.toUpperCase()}<input name={key} aria-label={`${zone.id} ${key}`} type="number" min={key === 'w' || key === 'h' ? 0.01 : 0} max={1} step={0.01} defaultValue={Number(zone.rect[key].toFixed(3))} required /></label>)}
+    <label><input name="enabled" type="checkbox" defaultChecked={zone.enabled} />Reliable calibrated zone</label><button type="submit">Save zone</button>
+    <button type="button" onClick={() => session.updateConfig({ ...session.config, zones: session.config.zones.filter((item) => item.id !== zone.id) })}>Delete zone</button>
+  </div>{other && <p className="gf-hint">Warning: this rectangle overlaps another equipment zone. Check calibration to avoid counting the same person as two machines.</p>}{error && <p role="alert">{error}</p>}</form>;
+}
