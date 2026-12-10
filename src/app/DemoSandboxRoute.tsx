@@ -17,6 +17,7 @@ import {
 import type { PlanResult } from '../features/workout/planner.js';
 import { MemberView } from '../ui/MemberView.js';
 import { BrandWordmark, StatusPill } from '../ui/components.js';
+import { ToastStack, useToasts } from '../ui/feedback.js';
 import { ChevronLeftIcon } from '../ui/icons.js';
 
 function buildDemoMachines(statuses: Record<string, MachineStatus>): PublicMachine[] {
@@ -63,6 +64,7 @@ export default function DemoSandboxRoute({ onNavigate }: { onNavigate: (path: st
   const [error, setError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const sessionId = useRef('interactive-demo-session');
+  const { toasts, pushToast, dismissToast } = useToasts();
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
@@ -82,15 +84,18 @@ export default function DemoSandboxRoute({ onNavigate }: { onNavigate: (path: st
   };
   const recommendation = plan ? recommend(plan, { snapshot, connection: 'live', nowMs }) : null;
 
-  function setFloorPreset(next: Record<string, MachineStatus>) {
+  function setFloorPreset(next: Record<string, MachineStatus>, label?: string) {
     setStatuses(next);
     setRevision((r) => r + 1);
     setError(null);
+    if (label) pushToast(label, 'info');
   }
 
   function toggleStation(id: string) {
-    setStatuses((prev) => ({ ...prev, [id]: prev[id] === 'occupied' ? 'available' : 'occupied' }));
+    const nextStatus = statuses[id] === 'occupied' ? 'available' : 'occupied';
+    setStatuses((prev) => ({ ...prev, [id]: nextStatus }));
     setRevision((r) => r + 1);
+    pushToast(`${id} marked ${nextStatus}`, nextStatus === 'occupied' ? 'info' : 'success');
   }
 
   function applyResult(res: PlanResult) {
@@ -108,6 +113,7 @@ export default function DemoSandboxRoute({ onNavigate }: { onNavigate: (path: st
 
   return (
     <div className="gf-demo-page">
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
       <header className="gf-subpage-header">
         <div className="gf-subpage-left">
           <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/')}>
@@ -143,21 +149,21 @@ export default function DemoSandboxRoute({ onNavigate }: { onNavigate: (path: st
             <button
               type="button"
               className="gf-btn gf-btn--secondary gf-btn--sm"
-              onClick={() => setFloorPreset({ M001: 'occupied', M002: 'available', M003: 'available', M004: 'available' })}
+              onClick={() => setFloorPreset({ M001: 'occupied', M002: 'available', M003: 'available', M004: 'available' }, 'Chest Press occupied — check Reroute Suggestion!')}
             >
               Busy Chest Press
             </button>
             <button
               type="button"
               className="gf-btn gf-btn--secondary gf-btn--sm"
-              onClick={() => setFloorPreset({ M001: 'occupied', M002: 'occupied', M003: 'available', M004: 'available' })}
+              onClick={() => setFloorPreset({ M001: 'occupied', M002: 'occupied', M003: 'available', M004: 'available' }, 'Rush hour: 2 stations occupied')}
             >
               Rush Hour (2 Busy)
             </button>
             <button
               type="button"
               className="gf-btn gf-btn--secondary gf-btn--sm"
-              onClick={() => setFloorPreset({ M001: 'available', M002: 'available', M003: 'available', M004: 'available' })}
+              onClick={() => setFloorPreset({ M001: 'available', M002: 'available', M003: 'available', M004: 'available' }, 'All stations free')}
             >
               All Stations Free
             </button>

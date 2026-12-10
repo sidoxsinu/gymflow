@@ -26,6 +26,7 @@ import {
   EventsCard,
   ZoneCoverageCard,
 } from './owner/OwnerSections.js';
+import { ModalDialog, ToastStack, useToasts } from './feedback.js';
 import './ui.css';
 
 /** Presentational owner console matching approved desktop design & frozen OwnerViewProps. */
@@ -36,6 +37,24 @@ export function OwnerView(props: OwnerViewProps) {
     setInternalSection(next);
     props.onSectionChange?.(next);
   };
+  const { toasts, pushToast, dismissToast } = useToasts();
+  const [qrOpen, setQrOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [qrUrl, setQrUrl] = useState('');
+  useEffect(() => {
+    if (!qrOpen || typeof fetch !== 'function') return;
+    let active = true;
+    Promise.all([
+      fetch('/api/local/member-urls').then((r) => (r.ok ? r.json() as Promise<{ memberUrls?: string[] }> : null)).catch(() => null),
+      fetch('/api/gym').then((r) => (r.ok ? r.json() as Promise<{ gym?: { joinCode?: string } }> : null)).catch(() => null),
+    ]).then(([urlsData, gymData]) => {
+      if (!active) return;
+      const base = urlsData?.memberUrls?.[0] ?? `${window.location.origin}/workout`;
+      const code = gymData?.gym?.joinCode;
+      setQrUrl(code ? `${base}?join=${code}` : base);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [qrOpen]);
   useEffect(() => {
     const openSection = (event: Event) => {
       const next = (event as CustomEvent<unknown>).detail;
@@ -132,6 +151,12 @@ export function OwnerView(props: OwnerViewProps) {
           </div>
 
           <div className="gf-owner-actions">
+            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setGuideOpen(true)}>
+              Guide
+            </button>
+            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setQrOpen(true)}>
+              Share QR
+            </button>
             <button
               type="button"
               className="gf-btn gf-btn--primary"
@@ -150,7 +175,7 @@ export function OwnerView(props: OwnerViewProps) {
             </button>
             {confirmReset && <div role="group" aria-label="Confirm demo reset" className="gf-card-actions">
               <span role="status">Reset this workspace?</span>
-              <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setConfirmReset(false); props.onReset(); }}>Confirm reset</button>
+              <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setConfirmReset(false); props.onReset(); pushToast('Workspace reset', 'info'); }}>Confirm reset</button>
               <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setConfirmReset(false)}>Cancel</button>
             </div>}
           </div>
@@ -311,38 +336,20 @@ export function OwnerView(props: OwnerViewProps) {
               </div>}
 
           {section === 'dashboard' && (
-            <>
-              <div className="gf-owner-grid gf-owner-grid--even">
-                <EventsCard
-                  events={props.events}
-                  machines={props.machines}
-                  onViewAll={() => setSection('analytics')}
-                />
-                <AnalyticsCard
-                  machines={props.machines}
-                  utilization={props.utilization}
-                  summary={summary}
-                  events={props.events}
-                />
-              </div>
-
-              <div className="gf-owner-grid gf-owner-grid--even">
-                <ZoneCoverageCard
-                  machines={props.machines}
-                  cameras={props.cameras}
-                  onManageZones={() =>
-                    firstCameraId ? editZones(firstCameraId) : openSetup()
-                  }
-                  onSelectEquipment={selectEquipment}
-                />
-                <AlertsCard
-                  summary={summary}
-                  onAddCamera={openSetup}
-                  onEditZones={editZones}
-                  onSelectEquipment={selectEquipment}
-                />
-              </div>
-            </>
+            <div className="gf-owner-grid gf-owner-grid--even">
+              <AnalyticsCard
+                machines={props.machines}
+                utilization={props.utilization}
+                summary={summary}
+                events={props.events}
+              />
+              <AlertsCard
+                summary={summary}
+                onAddCamera={openSetup}
+                onEditZones={editZones}
+                onSelectEquipment={selectEquipment}
+              />
+            </div>
           )}
 
           {section === 'cameras' && (
@@ -413,6 +420,40 @@ export function OwnerView(props: OwnerViewProps) {
           )}
         </main>
       </div>
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      <ModalDialog
+        open={qrOpen}
+        title={`Invite Members to ${props.gymName}`}
+        subtitle="Members scan this QR code or open the link to see live station availability and auto-reroute workouts."
+        onClose={() => setQrOpen(false)}
+      >
+        {qrUrl ? (
+          <div className="gf-qr-modal-body">
+            <img width="200" height="200" src={`/api/local/member-qr.svg?url=${encodeURIComponent(qrUrl)}`} alt={`Member join QR for ${props.gymName}`} />
+            <p className="gf-card-sub" style={{ wordBreak: 'break-all' }}><a href={qrUrl} target="_blank" rel="noreferrer">{qrUrl}</a></p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="gf-btn gf-btn--primary" onClick={() => {
+                void navigator.clipboard.writeText(qrUrl).then(() => pushToast('Member join link copied!')).catch(() => pushToast('Copy the link above', 'info'));
+              }}>Copy join link</button>
+              <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setQrOpen(false); setSection('members'); }}>
+                Manage members
+              </button>
+            </div>
+          </div>
+        ) : <p className="gf-card-sub">Generating QR code…</p>}
+      </ModalDialog>
+      <ModalDialog
+        open={guideOpen}
+        title="Owner Console Guide"
+        subtitle="Set up your gym floor in 3 simple steps."
+        onClose={() => setGuideOpen(false)}
+      >
+        <div className="gf-tour-list">
+          <div className="gf-tour-item"><span className="gf-tour-num">1</span><div><strong>Create gym &amp; equipment</strong><p>Add machines manually or upload a gym photo for AI recognition.</p></div></div>
+          <div className="gf-tour-item"><span className="gf-tour-num">2</span><div><strong>Connect any camera</strong><p>Use a webcam, USB camera, recorded video, or pair a phone over HTTPS—video never leaves your device.</p></div></div>
+          <div className="gf-tour-item"><span className="gf-tour-num">3</span><div><strong>Share your QR code</strong><p>Members scan once to get live occupancy and one-tap workout rerouting.</p></div></div>
+        </div>
+      </ModalDialog>
     </div>
   );
 }

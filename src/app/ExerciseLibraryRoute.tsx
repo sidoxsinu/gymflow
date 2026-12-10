@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { fallbackExerciseCatalog } from '../features/workout/exerciseCatalog.js';
 import type { ExerciseGuideItem } from '../features/workout/exerciseCatalog.js';
 import { BrandWordmark } from '../ui/components.js';
+import { ModalDialog } from '../ui/feedback.js';
 import { ChevronLeftIcon, EquipmentGlyph } from '../ui/icons.js';
 import '../ui/ui.css';
 
@@ -110,25 +111,32 @@ export default function ExerciseLibraryRoute({ onNavigate }: { onNavigate: (path
                   {item.secondaryMuscles.length ? ` · ${item.secondaryMuscles.join(', ')}` : ''}
                   {item.equipmentLabel ? ` · ${item.equipmentLabel}` : ''}
                 </p>
-                {selected?.key === item.key ? (
-                  <div className="gf-library-cues">
-                    <ul>
-                      {item.cues.map((cue, idx) => <li key={idx}>{cue}</li>)}
-                    </ul>
-                    <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setSelected(null)}>
-                      Hide guide
-                    </button>
-                  </div>
-                ) : (
-                  <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setSelected(item)}>
-                    View form cues
-                  </button>
-                )}
+                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setSelected(item)}>
+                  View form cues
+                </button>
               </article>
             ))}
           </div>
         )}
       </main>
+      <ModalDialog
+        open={Boolean(selected)}
+        title={selected?.name ?? ''}
+        subtitle={selected ? `${selected.primaryMuscles.join(', ')}${selected.secondaryMuscles.length ? ` · Secondary: ${selected.secondaryMuscles.join(', ')}` : ''}` : undefined}
+        onClose={() => setSelected(null)}
+      >
+        {selected && (
+          <div className="gf-library-cues">
+            {selected.equipmentLabel && <p className="gf-card-sub" style={{ marginBottom: 10 }}>Equipment: <strong>{selected.equipmentLabel}</strong></p>}
+            <ul>
+              {selected.cues.map((cue, idx) => <li key={idx}>{cue}</li>)}
+            </ul>
+            <button type="button" className="gf-btn gf-btn--primary gf-btn--sm" onClick={() => { setSelected(null); onNavigate('/plan'); }}>
+              Use in a workout plan
+            </button>
+          </div>
+        )}
+      </ModalDialog>
     </div>
   );
 }
