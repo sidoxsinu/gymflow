@@ -11,8 +11,13 @@ import { DEFAULT_THRESHOLDS, fuseEvidence, publicState, reduceEquipment } from '
 import type { MachineMemory } from '../occupancy/engine.js';
 import { observeZone } from '../occupancy/engine.js';
 
+import { ownerHeaders, setOwnerPasscode } from '../../app/gym-client.js';
+
 function isLocalOwner() {
   return typeof location !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+}
+function isAuthorizedOriginCandidate() {
+  return typeof location !== 'undefined' && (isLocalOwner() || location.protocol === 'https:');
 }
 
 export class OwnerSession {
@@ -30,6 +35,9 @@ export class OwnerSession {
   publisherState = 'Not connected';
   memberUrls: string[] = [];
   localAuthorizationState = 'Connecting to this Mac…';
+  authRequired = false;
+  authorized = false;
+  passcodeError: string | null = null;
   selectedCameraId: string | null = null;
   selectedEquipmentId: string | null = null;
   setupOpen = true;
@@ -134,8 +142,8 @@ export class OwnerSession {
     if (!this.inFlight) { this.detector?.dispose(); this.detector = null; }
   }
   private async startLocalOwner() {
-    if (!isLocalOwner()) {
-      this.localAuthorizationState = 'Open the owner console on this Mac using localhost.'; this.notify(); return;
+    if (!isAuthorizedOriginCandidate()) {
+      this.localAuthorizationState = 'Open the owner console on localhost or HTTPS.'; this.notify(); return;
     }
     const generation = this.generation;
     const start = () => {
@@ -165,15 +173,42 @@ export class OwnerSession {
     this.authRetry = null;
     await this.requestLocalAuthorization();
   }
+  async unlockWithPasscode(passcode: string): Promise<boolean> {
+    const trimmed = passcode.trim();
+    if (!trimmed) {
+      this.passcodeError = 'Enter the owner passcode.';
+      this.notify();
+      return false;
+    }
+    setOwnerPasscode(trimmed);
+    this.passcodeError = null;
+    this.manuallyDisconnected = false;
+    this.authAttempts = 0;
+    if (this.authRetry) clearTimeout(this.authRetry);
+    this.authRetry = null;
+    await this.requestLocalAuthorization();
+    return this.authorized;
+  }
   private async requestLocalAuthorization() {
-    if (!this.active || this.manuallyDisconnected || !this.ownsLock || this.localRequest || !isLocalOwner()) return;
+    if (!this.active || this.manuallyDisconnected || !this.ownsLock || this.localRequest || !isAuthorizedOriginCandidate()) return;
     const generation = this.generation;
     const controller = new AbortController(); this.localRequest = controller;
     const timeout = setTimeout(() => controller.abort(), 3_000);
-    this.localAuthorizationState = 'Authorizing this local owner tab…'; this.notify();
+    this.localAuthorizationState = isLocalOwner() ? 'Authorizing this local owner tab…' : 'Checking owner authorization…'; this.notify();
     try {
-      const response = await fetch('/api/local/session', { method: 'POST', headers: { 'X-GymFlow-Local': '1' },
+      const response = await fetch('/api/local/session', { method: 'POST', headers: ownerHeaders(false),
         credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
+      if (response.status === 401 || response.status === 429) {
+        const errBody = await response.json().catch(() => ({})) as { error?: string; authRequired?: boolean };
+        setOwnerPasscode('');
+        this.authRequired = true;
+        this.authorized = false;
+        this.authAttempts = 6;
+        this.passcodeError = errBody.error ?? null;
+        this.localAuthorizationState = 'Preview mode · unlock with owner passcode to publish live camera & save changes.';
+        this.notify();
+        return;
+      }
       if (!response.ok) throw new Error('Local authorization unavailable');
       const body: unknown = await response.json();
       if (!body || typeof body !== 'object' || !('token' in body) || typeof body.token !== 'string'
@@ -190,7 +225,10 @@ export class OwnerSession {
       });
       if (!this.active || generation !== this.generation || this.manuallyDisconnected || controller.signal.aborted) return;
       this.memberUrls = [...new Set(urls)]; this.authAttempts = 0;
-      this.localAuthorizationState = 'Authorized on this Mac';
+      this.authRequired = Boolean((body as { authRequired?: boolean }).authRequired);
+      this.authorized = true;
+      this.passcodeError = null;
+      this.localAuthorizationState = isLocalOwner() ? 'Authorized on this Mac' : 'Owner admin unlocked';
       this.connect(body.token);
       void this.hydrateRemoteConfig();
       void this.restoreSavedCameras();
@@ -207,11 +245,11 @@ export class OwnerSession {
     }
   }
   private async hydrateRemoteConfig() {
-    if (!isLocalOwner() || !this.active) return;
+    if (!isAuthorizedOriginCandidate() || !this.active) return;
     try {
       const hasSaved = typeof localStorage !== 'undefined' && Boolean(localStorage.getItem('gymflow.config.v1'));
       if (hasSaved) return;
-      const response = await fetch('/api/owner/config', { headers: { 'X-GymFlow-Local': '1' }, cache: 'no-store' });
+      const response = await fetch('/api/owner/config', { headers: ownerHeaders(false), cache: 'no-store' });
       if (!response.ok || !this.active) return;
       const body = await response.json() as { config?: unknown };
       if (body.config) {
@@ -374,10 +412,10 @@ export class OwnerSession {
     this.tick();
     try { saveConfig(validated, localStorage); this.storageWarning = null; }
     catch { this.storageWarning = 'Configuration updated in memory only; local storage is unavailable. Keep this tab open or retry saving.'; }
-    if (isLocalOwner()) {
+    if (isAuthorizedOriginCandidate() && (isLocalOwner() || this.authorized)) {
       void fetch('/api/owner/config', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-GymFlow-Local': '1' },
+        headers: ownerHeaders(true),
         body: JSON.stringify(validated),
       }).catch(() => { /* Local persistence remains authoritative offline. */ });
     }

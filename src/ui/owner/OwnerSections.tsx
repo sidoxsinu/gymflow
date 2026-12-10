@@ -189,7 +189,17 @@ export function EquipmentStatusCard({
   onManualReport: (equipmentId: string, status: Exclude<MachineStatus, 'unknown'>) => void;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | MachineStatus>('all');
   const utilById = new Map(utilization.map((u) => [u.equipmentId, u]));
+  const query = searchQuery.trim().toLowerCase();
+  const visibleMachines = expandedAll
+    ? machines.filter((m) => {
+      if (statusFilter !== 'all' && m.status !== statusFilter) return false;
+      if (!query) return true;
+      return m.name.toLowerCase().includes(query) || m.id.toLowerCase().includes(query) || (m.location ?? '').toLowerCase().includes(query);
+    })
+    : machines;
 
   return (
     <section className="gf-card gf-card--equipment" aria-labelledby="gf-equipment-heading">
@@ -221,6 +231,35 @@ export function EquipmentStatusCard({
           </p>
         </div>
       ) : expandedAll ? (
+        <>
+          <div className="gf-equip-filters">
+            <input
+              type="search"
+              className="gf-input"
+              aria-label="Filter equipment"
+              placeholder="Search machine name, ID, or zone…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <div className="gf-filter-pills" role="group" aria-label="Filter by availability">
+              {(['all', 'available', 'occupied', 'unknown'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className={`gf-pill-tab ${statusFilter === st ? 'is-active' : ''}`}
+                  onClick={() => setStatusFilter(st)}
+                >
+                  {st === 'all' ? 'All' : statusLabel(st)}
+                </button>
+              ))}
+            </div>
+          </div>
+          {visibleMachines.length === 0 ? (
+            <div className="gf-empty-box gf-empty-box--compact">
+              <p className="gf-empty-title">No matching equipment</p>
+              <p className="gf-empty-desc">Adjust your search or status filter.</p>
+            </div>
+          ) : (
         <div className="gf-table-region" tabIndex={0} role="region" aria-label="Equipment status table">
           <table className="gf-table">
             <thead>
@@ -233,7 +272,7 @@ export function EquipmentStatusCard({
               </tr>
             </thead>
             <tbody>
-              {machines.map((machine) => {
+              {visibleMachines.map((machine) => {
                 const util = utilById.get(machine.id);
                 return (
                   <tr key={machine.id}>
@@ -295,6 +334,8 @@ export function EquipmentStatusCard({
             </tbody>
           </table>
         </div>
+          )}
+        </>
       ) : (
         <ul className="gf-equip-list">
           {machines.map((machine) => {

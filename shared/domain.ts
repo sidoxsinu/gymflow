@@ -91,7 +91,7 @@ export type Exercise = z.infer<typeof exerciseSchema>;
 export type WorkoutPlan = z.infer<typeof workoutPlanSchema>;
 export interface PlanInput {
   templateId: string; durationBudgetSec: number; mode: 'gym' | 'home'; lockedExerciseIds: string[];
-  homeInventory?: HomeEquipment[]; homeSpace?: HomeSpace;
+  homeInventory?: HomeEquipment[]; homeSpace?: HomeSpace; aiPrompt?: string;
 }
 export interface WorkoutTemplate { id: string; name: string; exercises: Exercise[] }
 export interface RerouteProposal {

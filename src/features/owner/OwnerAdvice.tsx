@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { OwnerViewProps } from '../../../shared/views.js';
+import { ownerHeaders } from '../../app/gym-client.js';
 
 export function OwnerAdvice({ machines, utilization, onSelectEquipment }: Pick<OwnerViewProps, 'machines' | 'utilization' | 'onSelectEquipment'>) {
   const [busy, setBusy] = useState(false);
@@ -18,7 +19,7 @@ export function OwnerAdvice({ machines, utilization, onSelectEquipment }: Pick<O
   return <section className="gf-card" aria-label="Gym management recommendations"><div className="gf-card-head"><div><h2>What to improve next</h2><p className="gf-card-sub">Actions from measured equipment state. No predictions or inferred member counts.</p></div>
     <button className="gf-btn gf-btn--secondary" disabled={busy || !choices.length} onClick={() => {
       setBusy(true); setMessage(null);
-      void fetch('/api/advice', { method: 'POST', signal: AbortSignal.timeout(18000), headers: { 'Content-Type': 'application/json', 'X-GymFlow-Local': '1' },
+      void fetch('/api/advice', { method: 'POST', signal: AbortSignal.timeout(18000), headers: ownerHeaders(),
         body: JSON.stringify({ kind: 'owner', context: 'Prioritize the most useful gym operations actions from these measured session observations.', choices: choices.map(({ id, title, evidence }) => ({ id, title, evidence })) }) })
         .then(async (response) => { if (!response.ok) throw new Error('Unavailable'); const data = await response.json() as { ids?: unknown };
           if (!Array.isArray(data.ids) || !data.ids.every((id) => typeof id === 'string' && choices.some((choice) => choice.id === id))) throw new Error('Invalid');

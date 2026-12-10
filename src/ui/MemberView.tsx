@@ -17,9 +17,9 @@ import './ui.css';
 type MemberTab = 'home' | 'workout' | 'plan' | 'profile';
 
 /** Presentational member experience matching approved mobile design & frozen MemberViewProps. */
-export function MemberView(props: MemberViewProps) {
+export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) {
   const homeMode = props.plan?.mode === 'home' || (!props.plan && props.preferredMode === 'home');
-  const [tab, setTabState] = useState<MemberTab>('home');
+  const [tab, setTabState] = useState<MemberTab>(props.initialTab ?? 'home');
   function setTab(next: MemberTab) {
     setTabState(next);
     if (typeof window !== 'undefined') window.scrollTo({ top: 0 });

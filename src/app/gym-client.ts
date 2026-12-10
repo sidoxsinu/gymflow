@@ -9,7 +9,49 @@ export async function gymRequest(path: string, options: RequestInit = {}) {
   return data;
 }
 export const localHeaders = { 'Content-Type': 'application/json', 'X-GymFlow-Local': '1' };
-export function useGym() {
+const ownerPasscodeKey = 'gymflow.owner.passcode.v1';
+const ownerGymIdKey = 'gymflow.owner.gymId.v1';
+const ownerTokenKey = 'gymflow.owner.token.v1';
+
+export function getOwnerPasscode(): string {
+  try { return sessionStorage.getItem(ownerPasscodeKey) ?? ''; } catch { return ''; }
+}
+export function setOwnerPasscode(passcode: string) {
+  try {
+    if (passcode) sessionStorage.setItem(ownerPasscodeKey, passcode);
+    else sessionStorage.removeItem(ownerPasscodeKey);
+  } catch { /* Ignore storage errors. */ }
+}
+export function getSavedOwnerGym(): { gymId: string; ownerToken: string } | null {
+  try {
+    const gymId = localStorage.getItem(ownerGymIdKey) ?? '';
+    const ownerToken = localStorage.getItem(ownerTokenKey) ?? '';
+    return gymId && ownerToken ? { gymId, ownerToken } : null;
+  } catch { return null; }
+}
+export function setSavedOwnerGym(gymId: string, ownerToken: string) {
+  try {
+    if (gymId && ownerToken) {
+      localStorage.setItem(ownerGymIdKey, gymId);
+      localStorage.setItem(ownerTokenKey, ownerToken);
+    } else {
+      localStorage.removeItem(ownerGymIdKey);
+      localStorage.removeItem(ownerTokenKey);
+    }
+  } catch { /* Ignore storage errors. */ }
+}
+export function ownerHeaders(jsonContent = true): Record<string, string> {
+  const passcode = getOwnerPasscode();
+  const saved = getSavedOwnerGym();
+  return {
+    ...(jsonContent ? { 'Content-Type': 'application/json' } : {}),
+    'X-GymFlow-Local': '1',
+    ...(passcode ? { 'X-Owner-Passcode': passcode } : {}),
+    ...(saved ? { 'X-Gym-Id': saved.gymId, 'X-Owner-Token': saved.ownerToken } : {}),
+  };
+}
+
+export function useGym(preferSavedOwner = false) {
   const [gym, setGym] = useState<Gym | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -17,13 +59,20 @@ export function useGym() {
     let active = true;
     async function refresh() {
       try {
-        const data = await gymRequest('/gym');
+        const join = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('join') : null;
+        const savedOwner = preferSavedOwner ? getSavedOwnerGym() : null;
+        const query = join
+          ? `/gym?join=${encodeURIComponent(join)}`
+          : savedOwner
+            ? `/gym?id=${encodeURIComponent(savedOwner.gymId)}`
+            : '/gym';
+        const data = await gymRequest(query);
         const next = data.gym === null ? null : gymSchema.parse(data.gym);
         if (active) { setGym(next); setError(null); setLoaded(true); }
       } catch { if (active) { setError('Reconnecting to your gym…'); setLoaded(true); } }
     }
     void refresh(); const timer = setInterval(() => { void refresh(); }, 5000);
     return () => { active = false; clearInterval(timer); };
-  }, []);
+  }, [preferSavedOwner]);
   return { gym, setGym, loaded, error };
 }
