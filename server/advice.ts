@@ -1,5 +1,6 @@
 import { Router, json } from 'express';
 import { z } from 'zod';
+import { clientIp, createRateLimiter, sharedAiDailyBudget } from './rate-limit.js';
 
 const inputSchema = z.strictObject({ kind: z.enum(['owner', 'substitution']), context: z.string().max(1000),
   choices: z.array(z.strictObject({ id: z.string().min(1).max(160), title: z.string().min(1).max(160), evidence: z.string().max(1000) })).min(1).max(20) });
@@ -7,12 +8,16 @@ const inputSchema = z.strictObject({ kind: z.enum(['owner', 'substitution']), co
 export function createAdviceRouter() {
   const router = Router();
   const enabled = process.env.WORKOUT_AI_ENABLED === '1' && Boolean(process.env.OPENAI_API_KEY);
+  const ipLimiter = createRateLimiter({ windowMs: 10 * 60_000, max: 16 });
   let last = 0;
   router.get('/', (_req, res) => { res.json({ enabled }); });
   router.post('/', json({ limit: '24kb' }), async (req, res) => {
     if (!enabled) { res.status(503).json({ error: 'Local recommendations are available; AI is not enabled.' }); return; }
     const parsed = inputSchema.safeParse(req.body);
     if (!parsed.success || new Set(parsed.data.choices.map((choice) => choice.id)).size !== parsed.data.choices.length) { res.sendStatus(400); return; }
+    if (!ipLimiter.consume(clientIp(req)).allowed || !sharedAiDailyBudget.consume().allowed) {
+      res.status(429).json({ error: 'AI advice limit reached. Local recommendations remain active.' }); return;
+    }
     if (Date.now() - last < 5000) { res.status(429).json({ error: 'Please wait a few seconds before another AI request.' }); return; }
     last = Date.now();
     try {

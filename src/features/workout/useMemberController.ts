@@ -183,6 +183,7 @@ export function useMemberController(input: { snapshot: Snapshot | null; connecti
       const response = await fetch('/api/workout-ai', { method: 'POST', signal: request.signal,
         headers: { 'Content-Type': 'application/json', 'X-GymFlow-Local': '1', ...(memberToken ? { Authorization: `Bearer ${memberToken}` } : {}) },
         body: JSON.stringify({ goal: profile.goal, level: profile.level, timeBudgetMinutes: planInput.durationBudgetSec / 60,
+          ...(planInput.aiPrompt?.trim() ? { prompt: planInput.aiPrompt.trim() } : {}),
           candidates: candidate.plan.exercises.map(({ id: exerciseId, name, durationSec, sets, reps, restSec, eligibleEquipmentIds }) => {
             const details = getExerciseDetails(name);
             const linked = inputRef.current.snapshot?.machines.filter((m) => eligibleEquipmentIds.includes(m.id)) ?? [];

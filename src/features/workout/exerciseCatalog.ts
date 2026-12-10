@@ -67,3 +67,18 @@ export function getExerciseDetails(name: string): ExerciseDetails | null {
   const match = fallbackDetails.find(([pattern]) => pattern.test(name));
   return match ? match[1] : null;
 }
+
+export interface ExerciseGuideItem extends ExerciseDetails {
+  key: string;
+  name: string;
+  equipmentLabel?: string;
+}
+
+export const fallbackExerciseCatalog: ExerciseGuideItem[] = [
+  { key: 'chest-press', name: 'Chest press', primaryMuscles: ['Chest'], secondaryMuscles: ['Triceps', 'Front delts'], equipmentLabel: 'Bench / Chest press', cues: ['Set shoulder blades flat against the pad.', 'Lower under control and press smoothly.'], source: 'curated' },
+  { key: 'seated-row', name: 'Seated row', primaryMuscles: ['Mid back', 'Lats'], secondaryMuscles: ['Biceps', 'Rear delts'], equipmentLabel: 'Cable row', cues: ['Sit tall with chest lifted.', 'Drive elbows back and squeeze shoulder blades.'], source: 'curated' },
+  { key: 'leg-press', name: 'Leg press', primaryMuscles: ['Quads', 'Glutes'], secondaryMuscles: ['Hamstrings'], equipmentLabel: 'Leg press', cues: ['Keep heels planted and knees tracking over toes.', 'Control down to ~90° without lifting hips.'], source: 'curated' },
+  { key: 'shoulder-press', name: 'Dumbbell shoulder press', primaryMuscles: ['Shoulders'], secondaryMuscles: ['Triceps'], equipmentLabel: 'Dumbbells', cues: ['Keep ribs down and core braced.', 'Press overhead without overarching lower back.'], source: 'curated' },
+  { key: 'bodyweight-squat', name: 'Bodyweight squats', primaryMuscles: ['Quads', 'Glutes'], secondaryMuscles: ['Core'], equipmentLabel: 'Bodyweight', cues: ['Sit hips back with chest upright.', 'Keep heels grounded throughout.'], source: 'curated' },
+  { key: 'glute-bridge', name: 'Glute bridges', primaryMuscles: ['Glutes'], secondaryMuscles: ['Hamstrings', 'Core'], equipmentLabel: 'Mat', cues: ['Drive through heels until hips align with knees.', 'Pause at top without over-arching back.'], source: 'curated' },
+];

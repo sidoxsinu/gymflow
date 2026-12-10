@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { rectSchema } from '../../../shared/domain.js';
 import type { Rect } from '../../../shared/domain.js';
 import type { OwnerSession } from './session.js';
+import { ownerHeaders } from '../../app/gym-client.js';
 
 const safeText = z.string().trim().min(1).max(120).refine((value) => !/[<>]/.test(value) && [...value].every((char) => char.charCodeAt(0) >= 32 && char.charCodeAt(0) !== 127));
 const suggestionSchema = z.object({
@@ -95,7 +96,7 @@ export function EquipmentAssist({ session }: { session: OwnerSession }) {
     const timeout = setTimeout(() => controller.abort(), 25_000);
     setScanning(true); setMessage(null);
     try {
-      const response = await fetch('/api/local/vision', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GymFlow-Local': '1' },
+      const response = await fetch('/api/local/vision', { method: 'POST', headers: ownerHeaders(),
         body: JSON.stringify({ imageDataUrl: frame.dataUrl, consent: true }), signal: controller.signal });
       if (!response.ok) throw new Error(response.status === 429 ? 'Wait ten seconds between scans.' : 'AI scan failed. Use manual presets or retry explicitly.');
       const result = z.object({ suggestions: z.array(suggestionSchema).max(12), provider: z.literal('OpenAI') }).parse(await response.json());

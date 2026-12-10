@@ -69,6 +69,7 @@ export function MemberPlanTab({
   const [inventory, setInventory] = useState<HomeEquipment[]>(homeSetup?.inventory ?? defaultHomeSetup.inventory);
   const [space, setSpace] = useState<HomeSpace>(homeSetup?.space ?? defaultHomeSetup.space);
   const [lockedIds, setLockedIds] = useState<string[]>([]);
+  const [aiPrompt, setAiPrompt] = useState('');
   const pendingPlanId = useRef<{ id: string | null; revision: number } | undefined>(undefined);
 
   useEffect(() => {
@@ -119,6 +120,7 @@ export function MemberPlanTab({
       durationBudgetSec: effectiveMinutes * 60,
       mode: planMode,
       ...(planMode === 'home' ? { homeInventory: inventory, homeSpace: space } : {}),
+      ...(withAi && aiPrompt.trim() ? { aiPrompt: aiPrompt.trim() } : {}),
       lockedExerciseIds: validLocks,
     };
     if (withAi) onGenerateAiPlan?.(input); else onCreatePlan(input);
@@ -382,11 +384,36 @@ export function MemberPlanTab({
         {updatingHome ? 'Update Home Setup' : 'Create Plan'}
       </button>
       {onGenerateAiPlan && <section className="gf-m-card">
+        <label className="gf-m-prompt-label">
+          <span>Describe your workout focus (optional)</span>
+          <input
+            type="text"
+            className="gf-input"
+            maxLength={240}
+            value={aiPrompt}
+            disabled={!aiGeneration?.enabled || aiGeneration.busy}
+            onChange={(e) => setAiPrompt(e.target.value)}
+            placeholder="e.g. I have 30 minutes and want to train chest"
+          />
+        </label>
+        <div className="gf-chip-row" style={{ marginBottom: 10 }}>
+          {['Train chest & upper body', 'Balanced legs & core', 'Quick cardio finisher'].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              className={`gf-choice-chip ${aiPrompt === preset ? 'is-selected' : ''}`}
+              disabled={!aiGeneration?.enabled || aiGeneration.busy}
+              onClick={() => setAiPrompt(aiPrompt === preset ? '' : preset)}
+            >
+              {preset}
+            </button>
+          ))}
+        </div>
         <button type="button" className="gf-btn gf-btn--secondary gf-btn--full" onClick={() => handleGenerate(true)}
           disabled={!aiGeneration?.enabled || aiGeneration.busy || !activeTemplate || !validBudget || !eligibleCount || hasIncompleteActivePlan || updatingHome || lockedIds.length > 0 || Boolean(currentPlan?.exercises.some((exercise) => exercise.state !== 'completed' && exercise.locked))}>
           {aiGeneration?.busy ? 'Selecting approved exercises…' : 'Generate with AI'}
         </button>
-        <p className="gf-machine-meta">{aiGeneration?.enabled ? 'Optional API request: sends your goal, experience, time and curated exercise choices only. May incur API charges. Choose an unlocked new plan; local Create Plan remains available.' : 'Optional AI is not enabled. Create Plan uses local curated rules and requires no API key.'}</p>
+        <p className="gf-machine-meta">{aiGeneration?.enabled ? 'Selects and orders curated exercises matching your request and live availability. Doses stay curated.' : 'Optional AI is not enabled. Create Plan uses local curated rules and requires no API key.'}</p>
       </section>}
     </div>
   );

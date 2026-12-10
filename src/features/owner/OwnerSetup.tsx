@@ -11,6 +11,7 @@ import { EquipmentAssist } from './EquipmentAssist.js';
 function fields(event: FormEvent<HTMLFormElement>) { event.preventDefault(); return new FormData(event.currentTarget); }
 export function OwnerSetup({ session }: { session: OwnerSession }) {
   const [token, setToken] = useState('');
+  const [passcode, setPasscode] = useState('');
   const [slot, setSlot] = useState('');
   const [device, setDevice] = useState('');
   const [name, setName] = useState('');
@@ -22,15 +23,25 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
     <MemberPairing urls={session.memberUrls} />
     <div className="gf-setup-heading"><h2>Camera setup</h2><button type="button" onClick={() => { session.setupOpen = !session.setupOpen; session.notify(); }}>{session.setupOpen ? 'Hide settings' : 'Camera settings'}</button></div>
     <p className="gf-hint">{session.modelState} · {session.publisherState}</p>
-    {!session.publishing && <p role="status">{session.localAuthorizationState} <button type="button" onClick={() => { void session.authorizeLocal(); }}>Reconnect locally</button></p>}
-    {session.cameras.size === 0 && <div className="gf-form-row"><button type="button" disabled={session.busy} onClick={() => { void session.startLiveCamera(); }}>Start Mac camera</button></div>}
+    {!session.publishing && !session.authRequired && <p role="status">{session.localAuthorizationState} <button type="button" onClick={() => { void session.authorizeLocal(); }}>Reconnect locally</button></p>}
+    {session.authRequired && !session.authorized && <form className="gf-form-row" onSubmit={(event) => {
+      event.preventDefault();
+      void session.unlockWithPasscode(passcode).then((ok) => { if (ok) setPasscode(''); });
+    }}>
+      <label>Owner passcode (required to save gym edits &amp; publish live camera)
+        <input type="password" autoComplete="off" value={passcode} onChange={(event) => setPasscode(event.target.value)} placeholder="Enter owner passcode" />
+      </label>
+      <button type="submit">Unlock Owner Admin</button>
+      {session.passcodeError && <p role="alert">{session.passcodeError}</p>}
+    </form>}
+    {session.cameras.size === 0 && <div className="gf-form-row"><button type="button" disabled={session.busy} onClick={() => { void session.startLiveCamera(); }}>Start camera</button></div>}
     {session.setupOpen && <>
-      <p className="gf-hint">Live video stays on this Mac; equipment status is shared. Optional AI setup sends only a still you explicitly review and approve. Seeded machine names are demo configuration, not evidence. Keep this tab open and the Mac awake.</p>
+      <p className="gf-hint">Live video stays in this browser; only station availability is shared. Optional AI setup analyzes a single still you explicitly approve.</p>
       {(session.error || localError || session.storageWarning) && <p role="alert">{localError ?? session.error ?? session.storageWarning}</p>}
-      <details><summary>Advanced connection</summary><p>Local authorization and reconnection are automatic on this Mac. Manual key entry is only a troubleshooting fallback.</p><form onSubmit={(event) => { event.preventDefault(); session.connect(token); setToken(''); }} className="gf-form-row">
-        <label>Owner analyzer key<input aria-label="Owner analyzer key" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} placeholder="From this Mac's private .env" /></label>
-        <button type="submit">Connect relay</button>
-        {session.publishing && <button type="button" onClick={() => session.disconnect()}>Disconnect relay</button>}
+      <details><summary>Sync &amp; troubleshooting</summary><p>Live sync connects automatically for your gym. Manual key entry is only needed as a fallback.</p><form onSubmit={(event) => { event.preventDefault(); session.connect(token); setToken(''); }} className="gf-form-row">
+        <label>Sync key<input aria-label="Sync key" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} placeholder="Optional fallback sync key" /></label>
+        <button type="submit">Connect sync</button>
+        {session.publishing && <button type="button" onClick={() => session.disconnect()}>Pause sync</button>}
       </form></details>
       <label>Evidence mode<select value={session.mode} onChange={(event) => session.setMode(event.target.value as Mode)}>
         <option value="live">LIVE — recorded feeds excluded</option><option value="recorded">RECORDED — live feeds excluded</option><option value="mixed-demo">MIXED DEMO — non-contemporaneous sources</option>

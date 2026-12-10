@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { EquipmentConfig, EquipmentEvent, WorkoutPlan } from '../shared/domain.js';
+import type { Snapshot } from '../shared/api.js';
 import type { FitnessProfile, Gym } from '../shared/gym.js';
 
 export interface StoredMemberRow {
@@ -16,6 +17,8 @@ export interface SupabaseBridge {
   urlHost: string | null;
   ping(): Promise<boolean>;
   loadLatestGym(): Promise<{ gym: Gym; members: StoredMemberRow[] } | null>;
+  loadGymById(gymId: string): Promise<{ gym: Gym; members: StoredMemberRow[] } | null>;
+  loadGymByJoinCode(joinCode: string): Promise<{ gym: Gym; members: StoredMemberRow[] } | null>;
   upsertGym(gym: Gym): Promise<void>;
   upsertMember(gymId: string, member: StoredMemberRow): Promise<void>;
   updateMemberActive(memberId: string, active: boolean): Promise<void>;
@@ -25,6 +28,8 @@ export interface SupabaseBridge {
   upsertWorkoutSession(gymId: string | null, memberId: string | null, plan: WorkoutPlan): Promise<void>;
   recordEquipmentEvent(gymId: string, event: EquipmentEvent): Promise<void>;
   loadEquipmentEvents(gymId: string, limit?: number): Promise<EquipmentEvent[]>;
+  saveRelaySnapshot(gymId: string, snapshot: Snapshot): Promise<void>;
+  loadRelaySnapshot(gymId: string): Promise<Snapshot | null>;
 }
 
 /** Optional server-side Supabase Postgres bridge. Never exposes server credentials to clients. */
@@ -75,6 +80,38 @@ export function createSupabaseBridge(options: {
     return client;
   }
 
+  async function hydrateGymRow(active: SupabaseClient, rawRow: unknown): Promise<{ gym: Gym; members: StoredMemberRow[] }> {
+    const row = rawRow as { id: string; name: string; location: string; join_code: string; created_at: string };
+    const gym: Gym = {
+      id: row.id,
+      name: row.name,
+      location: row.location ?? '',
+      joinCode: row.join_code,
+      createdAt: Date.parse(row.created_at) || Date.now(),
+    };
+    const { data: membersData } = await active.from('gym_members').select('*').eq('gym_id', gym.id).order('joined_at', { ascending: true }).limit(500);
+    const members: StoredMemberRow[] = (membersData ?? []).map((item) => {
+      const m = item as {
+        id: string; display_name: string; goal: FitnessProfile['goal']; level: FitnessProfile['level'];
+        preferred_equipment_ids: string[]; time_budget_minutes: number; active: boolean; token_hash: string; joined_at: string;
+      };
+      return {
+        id: m.id,
+        profile: {
+          displayName: m.display_name,
+          goal: m.goal,
+          level: m.level,
+          preferredEquipmentIds: Array.isArray(m.preferred_equipment_ids) ? m.preferred_equipment_ids : [],
+          timeBudgetMinutes: m.time_budget_minutes,
+        },
+        joinedAt: Date.parse(m.joined_at) || Date.now(),
+        active: Boolean(m.active),
+        tokenHash: m.token_hash,
+      };
+    });
+    return { gym, members };
+  }
+
   return {
     configured: client !== null,
     urlHost,
@@ -94,35 +131,29 @@ export function createSupabaseBridge(options: {
       try {
         const { data: gyms, error } = await active.from('gyms').select('*').order('created_at', { ascending: false }).limit(1);
         if (error || !gyms?.length) return null;
-        const row = gyms[0] as { id: string; name: string; location: string; join_code: string; created_at: string };
-        const gym: Gym = {
-          id: row.id,
-          name: row.name,
-          location: row.location ?? '',
-          joinCode: row.join_code,
-          createdAt: Date.parse(row.created_at) || Date.now(),
-        };
-        const { data: membersData } = await active.from('gym_members').select('*').eq('gym_id', gym.id).order('joined_at', { ascending: true }).limit(500);
-        const members: StoredMemberRow[] = (membersData ?? []).map((item) => {
-          const m = item as {
-            id: string; display_name: string; goal: FitnessProfile['goal']; level: FitnessProfile['level'];
-            preferred_equipment_ids: string[]; time_budget_minutes: number; active: boolean; token_hash: string; joined_at: string;
-          };
-          return {
-            id: m.id,
-            profile: {
-              displayName: m.display_name,
-              goal: m.goal,
-              level: m.level,
-              preferredEquipmentIds: Array.isArray(m.preferred_equipment_ids) ? m.preferred_equipment_ids : [],
-              timeBudgetMinutes: m.time_budget_minutes,
-            },
-            joinedAt: Date.parse(m.joined_at) || Date.now(),
-            active: Boolean(m.active),
-            tokenHash: m.token_hash,
-          };
-        });
-        return { gym, members };
+        return await hydrateGymRow(active, gyms[0]!);
+      } catch {
+        return null;
+      }
+    },
+    async loadGymById(gymId) {
+      const active = await ensureClient();
+      if (!active) return null;
+      try {
+        const { data: row, error } = await active.from('gyms').select('*').eq('id', gymId).maybeSingle();
+        if (error || !row) return null;
+        return await hydrateGymRow(active, row);
+      } catch {
+        return null;
+      }
+    },
+    async loadGymByJoinCode(joinCode) {
+      const active = await ensureClient();
+      if (!active) return null;
+      try {
+        const { data: row, error } = await active.from('gyms').select('*').eq('join_code', joinCode).maybeSingle();
+        if (error || !row) return null;
+        return await hydrateGymRow(active, row);
       } catch {
         return null;
       }
@@ -294,6 +325,32 @@ export function createSupabaseBridge(options: {
         });
       } catch {
         return [];
+      }
+    },
+    async saveRelaySnapshot(gymId, snapshot) {
+      const active = await ensureClient();
+      if (!active) return;
+      try {
+        await active.from('relay_snapshots').upsert({
+          gym_id: gymId,
+          snapshot,
+          updated_at: new Date().toISOString(),
+        });
+      } catch { /* Non-fatal if relay snapshot sync is temporarily unreachable. */ }
+    },
+    async loadRelaySnapshot(gymId) {
+      const active = await ensureClient();
+      if (!active) return null;
+      try {
+        const { data, error } = await active
+          .from('relay_snapshots')
+          .select('snapshot')
+          .eq('gym_id', gymId)
+          .maybeSingle();
+        if (error || !data) return null;
+        return (data as { snapshot?: Snapshot }).snapshot ?? null;
+      } catch {
+        return null;
       }
     },
   };
