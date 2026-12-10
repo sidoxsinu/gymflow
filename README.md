@@ -29,6 +29,8 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`. CI run
 
 ## Product specification
 
+Current engineering status: foundation [PR 1](https://github.com/sidoxsinu/gymflow/pull/1), constrained routing [PR 2](https://github.com/sidoxsinu/gymflow/pull/2), and camera/occupancy Core [PR 3](https://github.com/sidoxsinu/gymflow/pull/3) are merged with CI passing. Controller composition is in the integration branch. Approved UI implementation and physical camera/iPhone validation remain pending; this is not yet a polished or verified end-to-end demo. Home mode and P2 remain deferred.
+
 **Version:** 3.0 | **Target:** Codex Community Hackathon, Kochi — Fitness Edition | **Date:** 10 December 2026
 
 > Existing cameras. Less waiting. Smarter workouts.

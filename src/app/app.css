@@ -1,0 +1,3 @@
+.app-status { max-width: 42rem; margin: 3rem auto; padding: 1.25rem; line-height: 1.5; }
+.app-status a { color: var(--accent-ink); }
+.app-status :focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }

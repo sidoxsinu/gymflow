@@ -90,6 +90,7 @@ export interface RerouteProposal {
   id: string; planId: string; planRevision: number; snapshotSessionId: string; snapshotRevision: number;
   oldRemainingOrder: string[]; newRemainingOrder: string[]; reason: string;
   nextExerciseId: string | null; equipmentId: string | null;
+  /** Blocks starting another exercise; a pending-only reorder can still be applied while active. */
   blocked: boolean; timeBudgetWarning: string | null;
 }
 export const equipmentConfigSchema = z.strictObject({
