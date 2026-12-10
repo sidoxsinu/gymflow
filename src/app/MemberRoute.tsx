@@ -89,7 +89,11 @@ export default function MemberRoute({
             const data = await gymRequest('/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ joinCode, profile: next }) });
             if (typeof data.token !== 'string') throw new Error('Could not finish joining. Please try again.');
             const saved = { token: data.token, member: memberSchema.parse(data.member) };
-            localStorage.setItem(memberKey, JSON.stringify(saved)); setMembership(saved); window.scrollTo({ top: 0 });
+            localStorage.setItem(memberKey, JSON.stringify(saved));
+            if (data.gym && typeof (data.gym as { id?: unknown }).id === 'string') {
+              localStorage.setItem('gymflow.membership.gymId.v1', (data.gym as { id: string }).id);
+            }
+            setMembership(saved); window.scrollTo({ top: 0 });
           }}
         />
       ) : (
@@ -106,11 +110,19 @@ export default function MemberRoute({
     member.onClearPlan?.();
     if (membership) {
       localStorage.removeItem(memberKey);
+      localStorage.removeItem('gymflow.membership.gymId.v1');
+      localStorage.removeItem('gymflow.member.gym.v1');
+      localStorage.removeItem('gymflow.member.home.v1');
+      localStorage.removeItem('gymflow.member.active-mode.v1');
+      localStorage.removeItem('gymflow.history.v1');
       setMembership(null);
       setMessage(null);
     } else {
       setHomeOnly(false);
       localStorage.removeItem(homeProfileKey);
+      localStorage.removeItem('gymflow.member.home.v1');
+      localStorage.removeItem('gymflow.member.active-mode.v1');
+      localStorage.removeItem('gymflow.history.v1');
       setHomeProfile(null);
     }
     window.scrollTo({ top: 0 });

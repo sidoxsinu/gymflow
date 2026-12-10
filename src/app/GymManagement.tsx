@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { Gym, GymMember } from '../../shared/gym.js';
 import { gymInputSchema, gymSchema, memberSchema } from '../../shared/gym.js';
-import { getSavedOwnerGym, gymRequest, ownerHeaders, setSavedOwnerGym } from './gym-client.js';
+import { getSavedOwnerGym, gymRequest, ownerHeaders, setOwnerPasscode, setSavedOwnerGym } from './gym-client.js';
 import './gym.css';
 
-export function GymManagement({ gym, onSave, onAuthorized }: { gym: Gym | null; onSave: (gym: Gym) => void; onAuthorized?: () => void }) {
+export function GymManagement({ gym, onSave, onAuthorized }: { gym: Gym | null; onSave: (gym: Gym | null) => void; onAuthorized?: () => void }) {
   const [editing, setEditing] = useState(false);
   const [creatingNew, setCreatingNew] = useState(false);
   const [message, setMessage] = useState('');
@@ -27,6 +27,28 @@ export function GymManagement({ gym, onSave, onAuthorized }: { gym: Gym | null; 
       <div className="gf-row-actions">
         {gym && <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setCreatingNew(false); setEditing(!editing); }}>{editing ? 'Cancel editing' : 'Edit gym'}</button>}
         {gym && <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setEditing(false); setCreatingNew(!creatingNew); }}>{creatingNew ? 'Cancel' : 'Create new gym'}</button>}
+        {gym && savedOwner && (
+          <button
+            type="button"
+            className="gf-btn gf-btn--secondary"
+            onClick={() => {
+              setSavedOwnerGym('', '');
+              setOwnerPasscode('');
+              try {
+                localStorage.removeItem('gymflow.config.v1');
+                localStorage.removeItem('gymflow.local-camera-bindings.v1');
+              } catch { /* Ignore storage errors. */ }
+              setMembers([]);
+              setEditing(false);
+              setCreatingNew(false);
+              setMessage('Signed out. Create a new gym anytime.');
+              window.dispatchEvent(new CustomEvent('gymflow:owner-logout'));
+              onSave(null);
+            }}
+          >
+            Log out
+          </button>
+        )}
       </div></div>
     {(!gym || editing || creatingNew) && <form className="gf-gym-form" onSubmit={(event) => {
       event.preventDefault(); const form = new FormData(event.currentTarget);
@@ -40,6 +62,13 @@ export function GymManagement({ gym, onSave, onAuthorized }: { gym: Gym | null; 
       }).then((data) => {
         const nextGym = gymSchema.parse(data.gym);
         if (typeof data.ownerToken === 'string') setSavedOwnerGym(nextGym.id, data.ownerToken);
+        if (isNew) {
+          try {
+            localStorage.removeItem('gymflow.config.v1');
+            localStorage.removeItem('gymflow.local-camera-bindings.v1');
+          } catch { /* Ignore storage errors. */ }
+          window.dispatchEvent(new CustomEvent('gymflow:owner-new-gym', { detail: nextGym.name }));
+        }
         onSave(nextGym);
         window.dispatchEvent(new CustomEvent('gymflow:gym-updated', { detail: nextGym.name }));
         onAuthorized?.();

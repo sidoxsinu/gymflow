@@ -11,7 +11,7 @@ import { DEFAULT_THRESHOLDS, fuseEvidence, publicState, reduceEquipment } from '
 import type { MachineMemory } from '../occupancy/engine.js';
 import { observeZone } from '../occupancy/engine.js';
 
-import { ownerHeaders, setOwnerPasscode } from '../../app/gym-client.js';
+import { getSavedOwnerGym, ownerHeaders, setOwnerPasscode } from '../../app/gym-client.js';
 
 function isLocalOwner() {
   return typeof location !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -110,11 +110,42 @@ export class OwnerSession {
     this.config = { ...this.config, gymName: name.trim() };
     this.notify();
   };
+  private readonly ownerLogout = () => {
+    for (const camera of this.cameras.values()) camera.stop();
+    this.cameras.clear();
+    this.observations.clear();
+    this.reports.clear();
+    this.memories.clear();
+    this.config = { version: 1, gymName: 'My Gym', cameras: [], zones: [], equipment: [] };
+    this.authorized = false;
+    this.publishing = false;
+    this.token = '';
+    this.tick();
+    this.notify();
+  };
+  private readonly ownerNewGym = (event: Event) => {
+    const name = (event as CustomEvent<unknown>).detail;
+    for (const camera of this.cameras.values()) camera.stop();
+    this.cameras.clear();
+    this.observations.clear();
+    this.reports.clear();
+    this.memories.clear();
+    this.config = { version: 1, gymName: typeof name === 'string' && name.trim() ? name.trim() : 'My Gym', cameras: [], zones: [], equipment: [] };
+    this.tick();
+    void this.authorizeLocal();
+  };
 
   constructor() {
     let loaded;
-    try { loaded = readConfig(localStorage); }
-    catch { loaded = { config: defaultConfig(), error: 'Local storage is unavailable. Configuration works in memory only for this tab.' }; }
+    try {
+      const hasSavedConfig = typeof localStorage !== 'undefined' && Boolean(localStorage.getItem('gymflow.config.v1'));
+      const hasSavedOwner = Boolean(getSavedOwnerGym());
+      if (!isLocalOwner() && !hasSavedConfig && !hasSavedOwner) {
+        loaded = { config: { version: 1 as const, gymName: 'My Gym', cameras: [], zones: [], equipment: [] }, error: null };
+      } else {
+        loaded = readConfig(localStorage);
+      }
+    } catch { loaded = { config: defaultConfig(), error: 'Local storage is unavailable. Configuration works in memory only for this tab.' }; }
     this.config = loaded.config; this.error = loaded.error;
     try { this.cameraBindings = readCameraBindings(localStorage); } catch { /* Storage may be blocked. */ }
     this.machines = this.config.equipment.map((machine) => ({ ...machine, status: 'unknown', conflict: false,
@@ -129,6 +160,8 @@ export class OwnerSession {
     navigator.mediaDevices?.addEventListener?.('devicechange', this.deviceChange);
     globalThis.addEventListener?.('online', this.resumeLocalOwner);
     globalThis.addEventListener?.('gymflow:gym-updated', this.gymUpdated);
+    globalThis.addEventListener?.('gymflow:owner-logout', this.ownerLogout);
+    globalThis.addEventListener?.('gymflow:owner-new-gym', this.ownerNewGym);
     if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', this.resumeLocalOwner);
     this.scheduleInference();
     void this.startLocalOwner();
@@ -145,6 +178,8 @@ export class OwnerSession {
     navigator.mediaDevices?.removeEventListener?.('devicechange', this.deviceChange);
     globalThis.removeEventListener?.('online', this.resumeLocalOwner);
     globalThis.removeEventListener?.('gymflow:gym-updated', this.gymUpdated);
+    globalThis.removeEventListener?.('gymflow:owner-logout', this.ownerLogout);
+    globalThis.removeEventListener?.('gymflow:owner-new-gym', this.ownerNewGym);
     if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', this.resumeLocalOwner);
     this.publishRequest?.abort();
     for (const camera of this.cameras.values()) camera.stop();
@@ -258,7 +293,7 @@ export class OwnerSession {
     if (!isAuthorizedOriginCandidate() || !this.active) return;
     try {
       const hasSaved = typeof localStorage !== 'undefined' && Boolean(localStorage.getItem('gymflow.config.v1'));
-      if (hasSaved) return;
+      if (hasSaved && !getSavedOwnerGym()) return;
       const response = await fetch('/api/owner/config', { headers: ownerHeaders(false), cache: 'no-store' });
       if (!response.ok || !this.active) return;
       const body = await response.json() as { config?: unknown };
