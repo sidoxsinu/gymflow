@@ -22,3 +22,5 @@ Create deterministic synthetic occupation intervals and identical workloads for 
 
 ## v3 application semantics
 Compute a fresh recommendation on meaningful fused state changes. Default UI shows proposal and requires Apply Change; commit only if current revision and constraints permit. Preserve current and completed items; no automatic start, no automatic removal of planned sets. Optional user-enabled auto-apply can be deferred. The proposal and reason must update live even before confirmation.
+
+Manus audit clarification: stale, obstructed, unreliable and conflicting evidence is UNKNOWN and is never a confirmed-ready resource. Preserve selected equipment alternatives, locks, sets, rest and other user preferences across reconnect and reroute. The member's workout outcome is the product's primary journey, not an occupancy-only screen. T27/T30 in 08 cover these invariants.

@@ -16,3 +16,8 @@ Mac Node/Express server listens on `0.0.0.0:8787`; serves Vite production build,
 
 ## Camera + member device conflict
 Primary iPhone cannot be relied on as both an interactive member app and locked Continuity Camera. Best configuration: Mac built-in live + spare USB webcam (or compatible teammate phone) + primary iPhone member. If only two devices, prioritize real phone interaction and one live camera; demonstrate dedup with clearly labeled replay or two recorded synchronized views. A spare phone web camera needs HTTPS/WebRTC; stretch only. Verify simultaneous streams before relying on them.
+
+## Foundation protocol refinement and measurement
+`shared/api.ts` freezes protocolVersion=1, producerSessionId and increasing sequence on writes. A second producer is rejected while the first is fresh; stop the first and wait six seconds before takeover. Relay revision/session/time are server-owned. Snapshots include producerAgeMs; machine ages increase using receipt-relative monotonic time. Client expiry never relies on phone/server wall clocks. Conflict is defensively downgraded to UNKNOWN. SSE reconnect sends the current full snapshot; visibility/online recovery also fetches GET snapshot. No event replay is necessary for current equipment state.
+
+The 2-second goal is server receipt to actual iPhone render, separately from detection/debounce and routing. Follow T28 in 08 for the physical measurement. Foundation loopback timings validate relay plumbing only. Physical tests remain pending until a human checks the real device; development continues meanwhile.
