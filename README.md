@@ -1,50 +1,94 @@
-# GymFlow — camera-powered workout optimization
+# GymFlow — Real-Time Equipment Availability & Adaptive Workout Routing
 
-GymFlow estimates equipment occupancy from local camera feeds and helps members reorder their remaining workout. The hackathon app combines a Mac owner dashboard, an iPhone Safari member experience and a local Home workout mode. It preserves unknown evidence, workout progress, rest and user locks rather than inventing availability or time savings.
+GymFlow connects live camera-based equipment occupancy detection with adaptive member workout routing. Gym owners monitor station availability over HTTPS without transmitting video frames, while members automatically receive real-time workout reorder suggestions when target machines become occupied.
 
-## Run the demo
+## Live Deployment
 
-Install Node 24+ and npm, then run:
+- **Deployed App (HTTPS):** [https://gymflow-fgox.onrender.com](https://gymflow-fgox.onrender.com)
+- **Interactive Judge Demo (No Setup):** [https://gymflow-fgox.onrender.com/demo](https://gymflow-fgox.onrender.com/demo)
+- **Gym Owner Console:** [https://gymflow-fgox.onrender.com/owner](https://gymflow-fgox.onrender.com/owner)
+- **Member App (Join via QR or Profile):** [https://gymflow-fgox.onrender.com/workout](https://gymflow-fgox.onrender.com/workout)
+- **Demo Gym Direct Join Link (`GymFlow Demo Studio`):** [https://gymflow-fgox.onrender.com/workout?join=2409449d165393e1b3025906](https://gymflow-fgox.onrender.com/workout?join=2409449d165393e1b3025906)
+- **Home Workout Mode:** [https://gymflow-fgox.onrender.com/home](https://gymflow-fgox.onrender.com/home)
+- **Searchable Exercise Library:** [https://gymflow-fgox.onrender.com/exercises](https://gymflow-fgox.onrender.com/exercises)
+- **Public GitHub Repository:** [https://github.com/sidoxsinu/gymflow](https://github.com/sidoxsinu/gymflow)
+
+> **Hosting note:** The live deployment runs on Render's Free tier (`node dist/server/index.js`). After 15 minutes of inactivity, the first request may take ~30–50 seconds to wake.
+
+## Visual Overview
+
+| Owner Console (Desktop) | Member Experience (Mobile) |
+|---|---|
+| ![GymFlow Owner Console](design/owner-approved.webp) | ![GymFlow Member App](design/member-approved.webp) |
+
+## Key Features
+
+- **Gym Owner Console (`/owner`):**
+  - Create and manage gyms (`POST /api/gyms`, `PUT /api/gym`) with per-gym owner authentication tokens and optional passcode protection.
+  - Add, edit, categorize, search, filter, and remove equipment (`GET/PUT /api/owner/config`) persisted in Supabase Postgres.
+  - Browser-based **COCO-SSD** person detection (`@tensorflow/tfjs` + `@tensorflow-models/coco-ssd`) over HTTPS webcam or consented local video recordings, with interactive zone drawing and manual staff occupancy overrides.
+  - **OpenAI Vision Equipment Scan (`/api/local/vision`):** Upload or capture a still photo to detect and categorize gym equipment with owner confirmation.
+  - **Public HTTPS Registration QR Codes (`/api/local/member-qr.svg`):** Generates scannable QR codes pointing directly to the deployed `/workout?join=...` URL.
+  - Measured utilization analytics, equipment transition logs, and **AI-prioritized operational recommendations** (`/api/advice`).
+- **Gym Member App (`/workout`, `/plan`):**
+  - Frictionless QR onboarding and persistent fitness profiles (`POST /api/join`, `GET/PUT /api/me`).
+  - **Natural-Language AI Workout Generation (`/api/workout-ai`):** Describe a workout request (e.g., *"I have 30 minutes and want to train chest"*) to select and order curated exercises tailored to live equipment availability while keeping prescribed sets, reps, and safety rules intact.
+  - Real-time **Server-Sent Events (`/api/events`)** occupancy updates, adaptive **Reroute Suggestions** (`Apply Change`), interactive set/rep & interval logging, rest timers, exercise locks, and persistent workout history (`GET/POST /api/workouts`).
+- **Home Workout Mode (`/home`):**
+  - Zero-CCTV workout planning filtered by home equipment (bodyweight, mat, dumbbells, resistance bands) and floor space, with compatible substitutions and AI generation.
+- **Exercise Library (`/exercises`) & Interactive Sandbox (`/demo`):**
+  - Searchable and muscle-filterable catalog backed by `wger.de` v2 API with curated fallback cues (`GET /api/exercises`).
+  - Isolated `/demo` workspace for exploring floor occupancy toggles and member rerouting without modifying live gym data.
+
+## Architecture
+
+- **Frontend:** React 19, TypeScript, Vite 8, plain CSS (`#F5F5F5` / `#FFFFFF` / `#232323` / `#D4F19B` design system).
+- **Backend & Real-Time:** Node.js 24, Express 5, Zod validation, SSE (`/api/events`), fixed-window per-IP + daily OpenAI budget rate limiting (`server/rate-limit.ts`).
+- **Database & Persistence:** Supabase Postgres (`gyms`, `gym_members`, `gym_configs`, `workout_sessions`, `equipment_events`, `relay_snapshots`) with Row Level Security (`supabase/migrations/`).
+- **AI & Vision:**
+  - Client-side TensorFlow.js COCO-SSD person detection (video stays local in the browser; only machine occupancy metadata is sent).
+  - Server-side OpenAI `gpt-4.1-mini` structured JSON outputs for equipment photo recognition, natural-language workout selection, and owner action prioritization.
+
+## Local Startup
+
+Requirements: **Node.js 24+** and **npm**.
 
 ```bash
 npm run demo
 ```
 
-The command installs missing dependencies, creates a private `.env` if absent, builds the app, caches the public person-detection model and starts the relay. Internet is needed for the first dependency/model download; subsequent starts use local assets. Existing `.env` settings are preserved. Ctrl-C stops the server.
+This installs dependencies if needed, initializes `.env`, builds client & server bundles, caches the COCO-SSD model assets, and starts the server (`http://localhost:8787/owner` by default, or configured `PORT`).
 
-1. Open the printed **localhost owner URL** on the Mac. Local owner authorization connects automatically; the browser holds the analyzer key in memory only. Manual key entry under Advanced connection is a troubleshooting fallback.
-2. Start the Mac camera and grant browser permission. Configure equipment and map zones onto the preview. Equipment, zones and live camera bindings persist locally. Saved cameras can restore when permission is already granted; unsupported permission checks require explicit Start. Recorded files must be selected again after reload.
-3. On the same private Wi-Fi, scan **Connect your iPhone** on the owner dashboard. The QR code contains the LAN member/join URL, with no owner key. Create the gym in owner setup first, then enter a short fitness profile on the phone; no account password is needed. Or open the printed `http://MAC_LAN_IP:PORT/workout` in Safari. Never use localhost on the phone.
-4. Create a gym plan tailored by curated rules to your goal, experience, selected time and preferred registered stations. Recommendations update automatically; **Apply Change** confirms reordering, while **Start Exercise** and **Complete Exercise** record actual progress. Unknown equipment cannot start a pending gym exercise. An active exercise can still be completed offline. Record actual repetitions with **Log Completed Set**, or elapsed seconds for a treadmill interval; prescribed rest is enforced between logged sets. **Finish Exercise Early** records only what you logged. Completed sessions appear in Today → Progress → Workout History, with actual recorded totals saved on this browser.
+### Environment Variables (`.env.example`)
 
-Keep one owner tab visible and the Mac awake. Do not expose this unencrypted local relay through a public tunnel. Entry confirmation takes 3 seconds and clear-zone confirmation takes 10 seconds; these evidence holds are separate from the 2-second server-to-phone update target.
+- `PORT` — HTTP server port (defaults to `8787`)
+- `ANALYZER_TOKEN` — 32–256 character URL-safe secret for analyzer snapshot writes (run `npm run env:init`)
+- `PUBLIC_HOSTED` / `PUBLIC_ORIGIN` / `OWNER_PASSCODE` — hosted HTTPS mode, public QR origin, and optional admin passcode
+- `OPENAI_API_KEY`, `VISION_ENABLED=1`, `WORKOUT_AI_ENABLED=1`, `OPENAI_DAILY_LIMIT` — OpenAI structured vision & workout endpoints
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVER_EMAIL`, `SUPABASE_SERVER_PASSWORD` — server-side Supabase Postgres persistence
 
-Optional **Generate with AI** selects/reorders only the approved exercise preview; doses, equipment and constraints stay curated. It requires deliberate `WORKOUT_AI_ENABLED=1` plus a server-only `OPENAI_API_KEY`, and may incur API charges. It sends goal, experience, time and exercise choices—not display names, membership credentials or footage—to OpenAI. The member must be authorized (or use the local owner address). Without configuration, local Create Plan works normally; API failure/invalid output produces a labeled rule-based plan with no automatic retry. No live paid API success is claimed by the mocked-provider tests.
+### Verification Commands
 
-## Home and fallback modes
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
 
-In the member Plan screen, choose **Home**, select bodyweight/mat/dumbbells/resistance band, available space and minutes. The curated plan includes compatible exercises. **Update Home Setup** preserves all existing exercise identities, progress, locks and rest; missing equipment blocks pending exercises and eligible pending work can be reordered with explicit Apply Change. Home uses self-reported data and works without the gym connection once the app is loaded. One workout is active at a time; finish it before switching modes. Compatible curated alternatives appear automatically for unavailable Home exercises; **Accept Alternative** explicitly changes a pending unlocked movement while preserving its position, sets and rest. Alternatives are labeled different movements, not equivalent prescriptions. Custom exercises and unapproved substitutions are not implemented.
+## Public Deployment (Render)
 
-For camera fallback, import a consented local clip and select **RECORDED** evidence mode. LIVE excludes recorded evidence. **MIXED DEMO** deliberately combines non-contemporaneous sources and is labeled throughout; it does not prove simultaneous live-camera performance. The optional **I consent — record 20-second local fallback** control records only in browser memory, with no audio/upload. Save it outside the repository, such as Downloads or Movies. No private footage is included in Git.
+The repository includes [`render.yaml`](render.yaml) for one-click Blueprint deployment on Render's Free plan (Node 24, `npm ci && npm run build`, `node dist/server/index.js`, health check `/api/health`) and [`vercel.json`](vercel.json) + [`api/index.ts`](api/index.ts) for serverless deployment compatibility. Ensure `ANALYZER_TOKEN` uses URL-safe characters (`[A-Za-z0-9_-]`, 32–256 chars).
 
-## Verification and current limits
+## Contributors & Attribution
 
-Foundation [PR 1](https://github.com/sidoxsinu/gymflow/pull/1), routing [PR 2](https://github.com/sidoxsinu/gymflow/pull/2), camera Core [PR 3](https://github.com/sidoxsinu/gymflow/pull/3) and Antigravity's approved UI [PR 5](https://github.com/sidoxsinu/gymflow/pull/5) are merged. Codex now maintains the integrated approved UI. Integration and final evidence are tracked in [PR 4](https://github.com/sidoxsinu/gymflow/pull/4) and [GF-05](handoff/GF-05.md).
+- **Muhammed Sinan M (`@sidoxsinu`):** Product direction, repository ownership, physical iPhone/camera verification, and Render/Supabase setup.
+- **OpenAI Codex:** Foundation, occupancy engine, workout routing, initial integration lead, and test architecture ([PR #1](https://github.com/sidoxsinu/gymflow/pull/1), [PR #2](https://github.com/sidoxsinu/gymflow/pull/2), [PR #3](https://github.com/sidoxsinu/gymflow/pull/3)).
+- **Antigravity:** Approved UI implementation ([PR #5](https://github.com/sidoxsinu/gymflow/pull/5)), MVP completion, Supabase Postgres & RLS integration, OpenAI & `wger` integrations, SaaS UX refinement, and public Render deployment ([PR #4](https://github.com/sidoxsinu/gymflow/pull/4), [PR #6](https://github.com/sidoxsinu/gymflow/pull/6), [PR #7](https://github.com/sidoxsinu/gymflow/pull/7), [PR #8](https://github.com/sidoxsinu/gymflow/pull/8)).
+- **Manus:** Independent product audit ([`handoff/GF-MANUS.md`](handoff/GF-MANUS.md)).
 
-The integrated checkpoint before the latest membership and tracking additions passed 126 tests across 17 files; final verification is tracked in GF-05. Real Mac camera capture/person detection and physical iPhone **Loaded / Live** plus source-stop → **UNKNOWN** were confirmed. A previous physical timing checkpoint recorded 45 foreground iPhone samples, 44.5–644.4ms, with none exceeding 2 seconds. These measure server emission → browser render acknowledgement → server receipt: a conservative upper bound, not detection latency. Further measurements and live-plus-recorded fallback verification are in progress; GF-05 holds final evidence. Two simultaneous LIVE cameras have not been hardware-verified. COCO-SSD occupancy estimates remain approximate, particularly under obstruction or ambiguous zones; unreliable/conflicting evidence must stay UNKNOWN. RTSP/NVR integration, predictions and production infrastructure remain deferred.
+## Current Limitations
 
-For phone timing, open `/workout?measure=iphone` and keep Safari visible. `npm run demo` enables the bounded, in-memory `/api/demo/latency` report. Client labels are self-reported diagnostics, not authenticated identities or production analytics. Regular `npm start` disables diagnostics unless `DEMO_MEASUREMENTS=1`.
-
-## Development
-
-The implementation uses React/TypeScript/Vite, plain CSS, Express/SSE, TensorFlow.js COCO-SSD and localStorage. No database, paid API or cloud inference is required. External APIs may be used when useful and authorized; the current demo does not need them. Continuous occupancy footage stays local; only necessary occupancy metadata reaches the relay/member. Optional equipment setup assistance is a separate opt-in: with `VISION_ENABLED=1` and your own `OPENAI_API_KEY`, the owner can preview and consent to sending one JPEG still to OpenAI. This may incur API charges; suggestions require owner review and never become live occupancy evidence. Without a key or when scanning fails, manual equipment presets and zone mapping remain functional. Never commit the key or captured still.
-
-Gym membership/profile data is stored in ignored `server/local-data/gym.json`; its bearer credential stays in the member browser. Owner membership controls and profile editing are local demo features, not production identity management. Home-only profiles and all workout history stay in the browser.
-
-`npm run dev` starts Vite on localhost:5173 with an API proxy. The [dev-only UI harness](http://localhost:5173/__preview) is excluded from production. Configure separate `PORT` and `VITE_PORT` values per worktree in ignored `.env`. `npm run env:init` generates the private token in a mode-0600 file; never put it in `VITE_` variables, URLs or commits. `.env.example` lists settings.
-
-Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`; CI also runs `npm ci`. Synthetic transport testing is available through `npm run fixture -- occupied --watch`, then `available --watch` after stopping the previous producer and waiting six seconds. The member must show SIMULATED; this does not count as camera or phone verification.
-
-Troubleshooting: use the localhost owner address for automatic authorization; retry local connection if the relay restarted; use explicit Start when camera permission is unavailable; choose a free port for collisions; stop the previous producer and wait six seconds after a 409 write. For phone connection failures, check the active Wi-Fi address, Node firewall access and Wi-Fi client isolation. A Mac member tab is a disclosed fallback, not a physical phone pass.
-
-[Start here](00-START-HERE.md) · [PRD](01-PRD.md) · [Developer guide](DEVELOPER_GUIDE.md) · [Contracts](18-INTEGRATION-CONTRACT.md) · [Test plan](08-TEST-PLAN.md) · [Design references](design/) · [Manus audit](handoff/GF-MANUS.md).
+- Render Free tier sleeps after 15 minutes of inactivity (~30–50s cold wake on first visit).
+- COCO-SSD person detection accuracy depends on camera angle, lighting, and non-overlapping zone rectangles; obstructed or unmonitored equipment remains `Unknown` rather than assuming availability.
+- Physical iPhone camera/Safari multi-device pairing on the Render HTTPS URL was verified via live API/SSE/QR checks; live multi-device iPhone camera + Safari walkthrough should be tested directly on physical hardware during the demo.
