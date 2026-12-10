@@ -485,6 +485,10 @@ export class OwnerSession {
     this.lastPublishAt = -Infinity; this.publishedSignature = ''; this.error = null;
     this.tick();
   }
+  /** Headers for owner-only setup calls. The analyzer key stays in this tab's memory and is never rendered or persisted. */
+  getAnalyzerHeaders() {
+    return { ...ownerHeaders(), ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) };
+  }
   disconnect() {
     this.manuallyDisconnected = true;
     if (this.authRetry) clearTimeout(this.authRetry);
