@@ -1,0 +1,13 @@
+# Task handoff
+- Task / agent:
+- Branch / base SHA / head SHA:
+- PR URL (if created):
+- Scope / files changed:
+- Contract exports used:
+- Acceptance criteria passed / failed / pending:
+- Commands run and exit status:
+- Physical tests actually run (device, source mode):
+- Screenshots / logs (sanitized):
+- Risks / limitations / not tested:
+- Dependencies or requested contract changes:
+- Next owner / next step:

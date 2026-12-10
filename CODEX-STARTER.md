@@ -1,0 +1,2 @@
+# Codex starter
+Start with `00-START-HERE.md`. Paste `prompts/01-CODEX-FOUNDATION.md` into Codex in the repository root after creating the repository/branch according to `16-GIT-WORKFLOW.md`. Do not give every agent the old all-in-one prompt. Use subsequent task-specific prompts from `prompts/`. If other agents unavailable, run their scoped tasks in Codex sequentially using the same contracts/branches; disclose actual work.

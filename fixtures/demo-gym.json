@@ -1,0 +1,24 @@
+{
+  "fixtureMode": "synthetic",
+  "gymName": "GymFlow Demo Gym",
+  "equipment": [
+    {"id":"M001","name":"Bench press","category":"strength","location":"Zone A"},
+    {"id":"M002","name":"Leg press","category":"strength","location":"Zone B"},
+    {"id":"M003","name":"Cable row","category":"strength","location":"Zone C"},
+    {"id":"M004","name":"Dumbbell station","category":"strength","location":"Blind spot"}
+  ],
+  "cameras": [{"id":"C1","name":"Front view"},{"id":"C2","name":"Side view"}],
+  "zones": [
+    {"id":"Z1","cameraId":"C1","equipmentId":"M001","rect":{"x":0.05,"y":0.2,"w":0.28,"h":0.65},"enabled":true},
+    {"id":"Z2","cameraId":"C1","equipmentId":"M002","rect":{"x":0.37,"y":0.2,"w":0.28,"h":0.65},"enabled":true},
+    {"id":"Z3","cameraId":"C1","equipmentId":"M003","rect":{"x":0.69,"y":0.2,"w":0.26,"h":0.65},"enabled":true},
+    {"id":"Z4","cameraId":"C2","equipmentId":"M001","rect":{"x":0.42,"y":0.2,"w":0.35,"h":0.65},"enabled":true}
+  ],
+  "plan": {"id":"demo-plan","durationBudgetSec":1200,"exercises":[
+    {"id":"E1","name":"Bench press","eligibleEquipmentIds":["M001"],"durationSec":300,"prerequisites":[],"state":"pending"},
+    {"id":"E2","name":"Cable row","eligibleEquipmentIds":["M003"],"durationSec":300,"prerequisites":[],"state":"pending"},
+    {"id":"E3","name":"Leg press","eligibleEquipmentIds":["M002"],"durationSec":360,"prerequisites":[],"state":"pending"}
+  ]},
+  "thresholds":{"entrySec":3,"exitSec":10,"observationTtlSec":5,"manualTtlSec":120},
+  "note":"Synthetic config; recalibrate all rectangles to actual camera views. No occupancy asserted until fresh evidence."
+}
