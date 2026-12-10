@@ -354,7 +354,12 @@ export function OwnerView(props: OwnerViewProps) {
             </section>
           )}
 
-              {(section === 'dashboard' || section === 'cameras') && <div className={section === 'dashboard' ? 'gf-owner-grid gf-owner-grid--primary' : `gf-owner-camera-row${compactCameras ? ' gf-owner-camera-row--compact' : ''}`}>
+              {(section === 'dashboard' || section === 'cameras' || props.cameras.length > 0) && (
+                <div
+                  className={section === 'dashboard' ? 'gf-owner-grid gf-owner-grid--primary' : `gf-owner-camera-row${compactCameras ? ' gf-owner-camera-row--compact' : ''}`}
+                  style={compactCameras ? { position: 'fixed', left: '-9999px', top: 0, width: 320, opacity: 0.001, pointerEvents: 'none' } : undefined}
+                  aria-hidden={compactCameras || undefined}
+                >
                 <CameraGridCard
                   cameras={props.cameras}
                   compact={compactCameras}
@@ -368,7 +373,8 @@ export function OwnerView(props: OwnerViewProps) {
                   onSelectEquipment={selectEquipment}
                   onManualReport={props.onManualReport}
                 />}
-              </div>}
+                </div>
+              )}
 
           {section === 'dashboard' && (
             <div className="gf-owner-grid gf-owner-grid--even">
