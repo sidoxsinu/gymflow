@@ -22,3 +22,14 @@ Gym overcrowding and equipment contention are working problem hypotheses from th
 - Antigravity QA codelab: https://codelabs.developers.google.com/agentic-ui-automation-with-antigravity
 - Manus credit model: https://manus.im/help/credits
 These describe capabilities, not a guarantee of plan-specific access or comparative performance.
+
+## Competitor context — verified 10 December 2026
+These are vendor-described capabilities, not independently validated performance comparisons.
+
+| Product | Relevant documented overlap | Implication for GymFlow |
+|---|---|---|
+| [OnSight](https://onsight-tech.com/) | Wall-mounted sensors, equipment usage analytics, heatmaps and maintenance insights | Equipment intelligence already exists. Do not describe OnSight as a camera product or claim novelty for occupancy analytics. |
+| [EGYM Genius](https://knowledge.egym.com/en/genius/how-egym-genius-ai-works) and [Member App](https://knowledge.egym.com/en/member-app/workouts/training-plan) | Personalized plans, connected equipment, trainer/member-created workouts | Workout personalization is established. GymFlow's local camera-informed routing must be demonstrated, not assumed unique. |
+| [Technogym App](https://www.technogym.com/en-US/support/post/what-is-technogym-app/) | Plans adapted to goals, equipment, location and available time | Equipment-aware planning is established; no first-to-market or superiority claim. |
+
+GymFlow's demo focus is the specific end-to-end workflow: local camera evidence → canonical equipment state → uncertainty-aware member recommendations → explicit constrained rerouting, with measured owner analytics. These pages do not establish whether competitors do or do not support an identical real-time routing workflow. Do not infer feature absence or proven waiting-time reduction.

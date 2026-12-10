@@ -4,7 +4,7 @@
 
 **Name:** GymFlow
 **Tagline:** Less waiting. More training.
-**One-liner:** A connected fitness platform: a Mac/web camera console estimates gym equipment occupancy, a live iPhone member app adapts workouts, and an owner dashboard reveals equipment bottlenecks. The same planning engine can adapt home workouts to available equipment and time.
+**One-liner:** A camera-powered workout optimization platform: local camera evidence informs a live iPhone workout plan that adapts around equipment availability while preserving exercise constraints and user choices. An owner dashboard reveals measured equipment bottlenecks. Occupancy is the input, not the whole product.
 
 ### Problem
 
@@ -62,7 +62,7 @@ P0 = must work tonight; P1 = only after P0 passes; P2 = future.
 
 ## 5. Status model
 
-Equipment states: AVAILABLE, OCCUPIED (includes possible between-set use), UNKNOWN. Expose an additional conflict/low-confidence indicator, coverage and last-seen time. A short hold preserves OCCUPIED during observed empty intervals; it is not proof that a person is resting. Manual status is explicit, expires and is auditable. No-coverage cannot silently become AVAILABLE. A confirmed staff override can provide a temporary report but is not a camera observation.
+Equipment states: AVAILABLE, OCCUPIED (includes possible between-set use), UNKNOWN. Stale, obstructed, unreliable or conflicting camera evidence produces UNKNOWN; conflict remains visible as an explanation. This Manus audit rule supersedes the earlier occupied-wins conflict rule. A short hold preserves OCCUPIED only while evidence remains reliable and non-conflicting; it is not proof that a person is resting. Manual status is explicit, expires and is auditable. No-coverage cannot silently become AVAILABLE. A confirmed staff override can provide a temporary report but is not a camera observation and cannot erase reliable contradictory evidence.
 
 ## 6. User journeys
 

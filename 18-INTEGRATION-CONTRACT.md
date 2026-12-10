@@ -48,3 +48,15 @@ interface MemberViewProps {
 5. Real iPhone on private LAN receives update; proposal updates and Apply Change commits; progress persists on reconnect. Physical tests require human confirmation.
 
 Contract changes must be approved by lead and communicated with new SHA; no feature agent silently adds shared exports. If necessary serialize branches rather than invent adapters.
+
+## Frozen foundation exports (authoritative over illustrative signatures above)
+- `shared/api.ts`: statusSchema, modeSchema, publicMachineSchema, machinesSchema, analyzerSnapshotSchema, snapshotSchema, heartbeatSchema/healthSchema, ageMachines; types MachineStatus, Mode, PublicMachine, AnalyzerSnapshot, Snapshot, Heartbeat, Health, PublishReceipt, ApiError. Timing constants: producer TTL 6000ms, observation TTL 5000ms, publish interval 2000ms, SSE heartbeat 5000ms, client timeout 10000ms. protocolVersion=1, producerSessionId+sequence on writes; producerAgeMs on reads. Conflict is UNKNOWN per Manus audit.
+- `shared/domain.ts`: Equipment, Camera, Zone, Rect, Observation, EquipmentState, ManualReport, OccupancyThresholds, EquipmentEvent, ObservedUtilization, Exercise, WorkoutPlan, PlanInput, WorkoutTemplate, RerouteProposal, HomeEquipment/HomeSpace, EquipmentConfig; rect/config/manual/plan/exercise validators.
+- `shared/views.ts`: ConnectionState, CameraViewModel, OwnerViewProps, MemberViewProps. Exact source definitions supersede examples. Owner uses connection (not connected boolean), setup slot, remove/reset actions. Member includes templates/error/nowMs. UI exports named OwnerView and MemberView. Import `shared/index.ts` or specific module; use .js import extensions.
+- Core should export `useOwnerController` from `src/features/owner/useOwnerController.tsx`, accepting `{snapshot: Snapshot|null, connection: ConnectionState}` and returning OwnerViewProps. The setup slot contains functional registry/camera/token/zone controls, and camera preview slots preserve video geometry. Core supplies honest default/empty values.
+- Routing should export `useMemberController` from `src/features/workout/useMemberController.ts`, accepting `{snapshot: Snapshot|null, connection: ConnectionState}` and returning MemberViewProps. UI owns screen layout and may switch its Today/Workout/Plan subviews internally. No app composition edits on feature branches.
+- `/__preview` dynamically imports `src/ui/preview/Preview.tsx` only in Vite DEV. UI may expand local labeled fixtures here; no production fixture route or network mock.
+- `src/app/useSnapshot.ts` provides validated snapshot/connection/error. Plans remain local to Routing and survive transport interruption.
+- COCO-SSD and TFJS dependencies are preapproved/pinned for Core. Model assets/network policy must be addressed explicitly; no paid API or footage upload.
+
+The lead/user authorization permits routine commits/PRs/merges without manual approval. Public source was explicitly requested on 10 December 2026; secrets/footage remain excluded. Antigravity and feature agents must retain their separate file ownership.

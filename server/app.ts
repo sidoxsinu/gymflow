@@ -1,0 +1,93 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { resolve } from 'node:path';
+import express from 'express';
+import type { ErrorRequestHandler, Response } from 'express';
+import { analyzerSnapshotSchema, SSE_HEARTBEAT_MS } from '../shared/api.js';
+import { createRelay, ProducerConflict } from './relay.js';
+import type { Relay } from './relay.js';
+
+export interface AppOptions {
+  token: string; relay?: Relay; staticDirectory?: string;
+  heartbeatMs?: number; tickMs?: number; maxClients?: number;
+}
+
+export function createApp(options: AppOptions) {
+  if (!/^[A-Za-z0-9_-]{32,256}$/.test(options.token)) throw new Error('ANALYZER_TOKEN must be 32–256 URL-safe characters. Run npm run env:init.');
+  const expectedToken = createHash('sha256').update(options.token).digest();
+  const app = express();
+  const relay = options.relay ?? createRelay();
+  const clients = new Set<Response>();
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+      'Permissions-Policy': 'camera=(self), microphone=()',
+      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" });
+    next();
+  });
+  app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  app.get('/api/health', (_req, res) => { res.json(relay.heartbeat()); });
+  app.get('/api/snapshot', (_req, res) => { res.json(relay.snapshot()); });
+  app.post('/api/analyzer/snapshot', (req, res, next) => {
+    const authorization = req.get('authorization') ?? '';
+    const provided = createHash('sha256').update(authorization.startsWith('Bearer ') ? authorization.slice(7) : '').digest();
+    if (!timingSafeEqual(provided, expectedToken)) { res.status(401).json({ error: 'Unauthorized analyzer' }); return; }
+    // A custom bearer header is required; no cookies, wildcard CORS, or URL tokens.
+    if (!req.is('application/json')) { res.status(415).json({ error: 'Expected application/json' }); return; }
+    next();
+  }, express.json({ limit: '64kb', strict: true, inflate: false }), (req, res) => {
+    const parsed = analyzerSnapshotSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: 'Invalid sanitized snapshot' }); return; }
+    try {
+      const snapshot = relay.publish(parsed.data);
+      res.json({ sessionId: snapshot.sessionId, revision: snapshot.revision, serverTime: snapshot.serverTime });
+    } catch (error) {
+      if (error instanceof ProducerConflict) { res.status(409).json({ error: error.message }); return; }
+      throw error;
+    }
+  });
+  function send(res: Response, event: string, data: unknown, id?: string) {
+    if (res.destroyed || res.writableEnded) return;
+    // Drop slow clients instead of buffering unbounded state. Reconnect sends current state.
+    if (!res.write(`${id ? `id: ${id}\n` : ''}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)) res.end();
+  }
+  app.get('/api/events', (req, res) => {
+    if (clients.size >= (options.maxClients ?? 100)) { res.status(503).json({ error: 'Too many event clients' }); return; }
+    res.status(200).set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    res.flushHeaders();
+    res.write('retry: 2000\n\n');
+    const initial = relay.snapshot();
+    send(res, 'snapshot', initial, `${initial.sessionId}:${initial.revision}`);
+    clients.add(res);
+    const unsubscribe = relay.subscribe((snapshot) => send(res, 'snapshot', snapshot, `${snapshot.sessionId}:${snapshot.revision}`));
+    req.on('close', () => { unsubscribe(); clients.delete(res); });
+  });
+  app.use('/api', (_req, res) => { res.status(404).json({ error: 'Unknown API route' }); });
+  if (options.staticDirectory) {
+    const staticDirectory = resolve(options.staticDirectory);
+    app.use(express.static(staticDirectory, { index: false }));
+    app.get(['/', '/owner', '/owner/insights', '/setup', '/workout', '/plan', '/home'], (_req, res) => {
+      res.set('Cache-Control', 'no-store').sendFile(resolve(staticDirectory, 'index.html'));
+    });
+  }
+  app.use((_req, res) => { res.status(404).json({ error: 'Not found' }); });
+  const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+    void _next; // Express identifies error middleware by its four-argument signature.
+    const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500;
+    const code = [400, 413, 415].includes(status) ? status : 500;
+    res.status(code).json({ error: code === 413 ? 'Snapshot exceeds 64KB' : code === 500 ? 'Internal server error' : 'Invalid JSON request' });
+  };
+  app.use(errorHandler);
+  const tick = setInterval(() => relay.tick(), options.tickMs ?? 250);
+  const heartbeat = setInterval(() => {
+    const data = relay.heartbeat();
+    for (const client of clients) send(client, 'heartbeat', data);
+  }, options.heartbeatMs ?? SSE_HEARTBEAT_MS);
+  tick.unref(); heartbeat.unref();
+  function close() {
+    clearInterval(tick); clearInterval(heartbeat);
+    for (const client of clients) client.end();
+    clients.clear();
+  }
+  return { app, relay, close };
+}

@@ -1,0 +1,22 @@
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 900px; margin: auto; padding: 24px 20px max(24px, env(safe-area-inset-bottom)); line-height: 1.5; }
+header, nav { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+header { justify-content: space-between; }
+.wordmark { color: var(--text); font-size: 24px; font-weight: 600; text-decoration: none; }
+h1 { font-size: 28px; line-height: 1.2; font-weight: 600; }
+h2 { font-size: 20px; font-weight: 600; }
+nav a, button { min-height: 44px; padding: 10px 16px; display: inline-flex; align-items: center; }
+a { color: var(--accent-ink); }
+button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--pill); font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+section { margin-block: 24px; padding: 20px; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); }
+.notice { border-left: 4px solid var(--unknown); padding: 8px 12px; }
+.machines { list-style: none; padding: 0; }
+.machines li { padding: 16px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.machines li p { margin-block: 8px; }
+.status-available { color: var(--available); }
+.status-occupied { color: var(--occupied); }
+.status-unknown { color: var(--unknown); }
+small { font-variant-numeric: tabular-nums; }
+@media (max-width: 430px) { main { padding-inline: 16px; } section { padding: 16px; } }
