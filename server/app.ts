@@ -247,7 +247,7 @@ export function createApp(options: AppOptions) {
   if (options.staticDirectory) {
     const staticDirectory = resolve(options.staticDirectory);
     app.use(express.static(staticDirectory, { index: false }));
-    app.get(['/', '/demo', '/exercises', '/camera', '/home', '/workout', '/plan', '/owner', '/owner/cameras', '/owner/equipment', '/owner/analytics', '/owner/settings', '/owner/insights', '/setup'], (_req, res) => {
+    app.get(['/', '/demo', '/exercises', '/camera', '/home', '/workout', '/plan', '/owner', '/owner/cameras', '/owner/equipment', '/owner/analytics', '/owner/members', '/owner/settings', '/owner/insights', '/setup'], (_req, res) => {
       res.set('Cache-Control', 'no-store').sendFile(resolve(staticDirectory, 'index.html'));
     });
   }
