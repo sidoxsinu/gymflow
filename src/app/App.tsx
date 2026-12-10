@@ -8,7 +8,7 @@ const OwnerRoute = lazy(() => import('./OwnerRoute.js'));
 const MemberRoute = lazy(() => import('./MemberRoute.js'));
 const Preview = import.meta.env.DEV ? lazy(() => import('../ui/preview/Preview.js')) : null;
 
-const OWNER_PATHS = ['/owner', '/owner/cameras', '/owner/equipment', '/owner/analytics', '/owner/settings', '/owner/insights', '/setup'];
+const OWNER_PATHS = ['/owner', '/owner/cameras', '/owner/equipment', '/owner/analytics', '/owner/members', '/owner/settings', '/owner/insights', '/setup'];
 const MEMBER_PATHS = ['/workout', '/plan', '/home'];
 
 export function App() {

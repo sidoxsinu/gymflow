@@ -11,6 +11,7 @@ function sectionFromPath(pathname: string): OwnerNavSection {
   if (pathname === '/owner/cameras') return 'cameras';
   if (pathname === '/owner/equipment') return 'equipment';
   if (pathname === '/owner/analytics' || pathname === '/owner/insights') return 'analytics';
+  if (pathname === '/owner/members') return 'settings';
   if (pathname === '/owner/settings' || pathname === '/setup') return 'settings';
   return 'dashboard';
 }
