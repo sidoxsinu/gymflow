@@ -2615,6 +2615,58 @@
   }
 }
 
+/* The member experience keeps the approved mobile hierarchy, but becomes a
+   comfortable centered workspace on desktop instead of a narrow phone column. */
+@media (min-width: 900px) {
+  .gf-join {
+    max-width: 760px;
+    min-height: calc(100dvh - 64px);
+    margin: 32px auto;
+    padding: 40px 56px;
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .gf-member {
+    padding: 32px;
+  }
+
+  .gf-member-shell {
+    max-width: 1120px;
+    min-height: calc(100dvh - 64px);
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .gf-member .gf-member-header {
+    padding: 22px 40px 16px;
+  }
+
+  .gf-member .gf-member-main {
+    width: min(100%, 960px);
+    margin-inline: auto;
+    padding: 12px 40px 36px;
+  }
+
+  .gf-member .gf-bottom-nav {
+    position: static;
+    transform: none;
+    width: auto;
+    max-width: none;
+    margin: 0 40px 24px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
+
+  .gf-member .gf-bottom-nav-btn {
+    flex-direction: row;
+    gap: 8px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gf-btn,
   .gf-sidebar-btn,

@@ -25,7 +25,7 @@ GymFlow connects live camera-based equipment occupancy detection with adaptive m
 
 - **Gym Owner Console (`/owner`):**
   - Guided 4-step **Quick Setup** checklist (`Connect camera -> Identify equipment -> Map zones -> Invite members`).
-  - Create and manage gyms (`POST /api/gyms`, `PUT /api/gym`) with owner email/password accounts and per-gym tenant checks. Legacy passcodes remain server-side only for local compatibility.
+  - Create and manage gyms (`POST /api/gyms`, `PUT /api/gym`) with owner email/password accounts and per-gym tenant checks. Registration uses a short memorable password (6+ characters; no symbol rules). Legacy passcodes remain server-side only for local compatibility.
   - Add, edit, categorize, search, filter, and remove equipment (`GET/PUT /api/owner/config`) persisted in Supabase Postgres.
   - Browser-based **COCO-SSD** person detection (`@tensorflow/tfjs` + `@tensorflow-models/coco-ssd`) across built-in webcams, USB cameras, consented local recordings, and **QR-paired smartphone/external camera nodes (`/camera`)** over HTTPS, plus RTSP/ONVIF stream bridge guidance for IP cameras.
   - **OpenAI Vision Equipment Scan (`/api/local/vision`):** Upload or capture a still photo to detect and categorize gym equipment with owner confirmation.
@@ -37,6 +37,7 @@ GymFlow connects live camera-based equipment occupancy detection with adaptive m
   - Real-time **Server-Sent Events (`/api/events`)** occupancy updates, adaptive **Reroute Suggestions** (`Apply Change`), interactive set/rep & interval logging, rest timers, exercise locks, and persistent workout history (`GET/POST /api/workouts`).
 - **Home Workout Mode (`/home`):**
   - Zero-CCTV workout planning filtered by home equipment (bodyweight, mat, dumbbells, resistance bands) and floor space, with compatible substitutions and AI generation.
+  - Responsive member workspace keeps the approved mobile layout on phones and expands into a centered desktop layout on larger screens.
 - **Exercise Library (`/exercises`) & Interactive Sandbox (`/demo`):**
   - Searchable and muscle-filterable catalog backed by `wger.de` v2 API with curated fallback cues (`GET /api/exercises`).
   - Isolated `/demo` workspace for exploring floor occupancy toggles and member rerouting without modifying live gym data.
