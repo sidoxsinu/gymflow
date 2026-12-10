@@ -279,14 +279,11 @@ export function OwnerView(props: OwnerViewProps) {
                 <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => jumpToSetupCard('gf-gym-management')}>
                   1. {props.gymName ? `Gym: ${props.gymName}` : 'Create Gym'}
                 </button>
-                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setSection('equipment')}>
-                  2. Equipment ({props.machines.length})
-                </button>
                 <button type="button" className="gf-btn gf-btn--primary gf-btn--sm" onClick={openSetup}>
-                  3. Add Camera &amp; Zones
+                  2. Camera + Equipment
                 </button>
                 <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => jumpToSetupCard('gf-member-connect')}>
-                  4. Share Member QR
+                  3. Share Member QR
                 </button>
               </div>
             </section>

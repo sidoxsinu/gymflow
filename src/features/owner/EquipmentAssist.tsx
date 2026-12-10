@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { rectSchema } from '../../../shared/domain.js';
 import type { Rect } from '../../../shared/domain.js';
 import type { OwnerSession } from './session.js';
-import { ownerHeaders } from '../../app/gym-client.js';
 
 const safeText = z.string().trim().min(1).max(120).refine((value) => !/[<>]/.test(value) && [...value].every((char) => char.charCodeAt(0) >= 32 && char.charCodeAt(0) !== 127));
 const suggestionSchema = z.object({
@@ -19,13 +18,22 @@ const presets: Suggestion[] = [
   { name: 'Lat pulldown', category: 'strength' }, { name: 'Cable row', category: 'strength' },
   { name: 'Dumbbell station', category: 'strength' }, { name: 'Treadmill', category: 'cardio' },
 ];
+const visionConsentKey = 'gymflow.owner.vision-consent.v1';
+
+function readVisionConsent() {
+  try { return localStorage.getItem(visionConsentKey) === 'yes'; } catch { return false; }
+}
+
+function saveVisionConsent() {
+  try { localStorage.setItem(visionConsentKey, 'yes'); } catch { /* A blocked store only means consent is requested again. */ }
+}
 
 export function EquipmentAssist({ session }: { session: OwnerSession }) {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [enabled, setEnabled] = useState(false);
   const [availability, setAvailability] = useState('Checking optional AI scan…');
   const [frame, setFrame] = useState<{ dataUrl: string; cameraId: string; mode: string } | null>(null);
-  const [consent, setConsent] = useState(false);
+  const [consent, setConsent] = useState(readVisionConsent);
   const [scanning, setScanning] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -33,7 +41,7 @@ export function EquipmentAssist({ session }: { session: OwnerSession }) {
     ? session.selectedCameraId! : session.config.cameras[0]?.id ?? '';
   useEffect(() => {
     const controller = new AbortController();
-    void fetch('/api/local/vision', { cache: 'no-store', signal: controller.signal }).then(async (response) => {
+    void fetch('/api/local/vision', { headers: session.getAnalyzerHeaders(), cache: 'no-store', signal: controller.signal }).then(async (response) => {
       if (!response.ok) throw new Error('Unavailable');
       const status = z.object({ enabled: z.boolean(), provider: z.literal('OpenAI') }).parse(await response.json());
       if (!controller.signal.aborted) {
@@ -42,13 +50,13 @@ export function EquipmentAssist({ session }: { session: OwnerSession }) {
       }
     }).catch(() => { if (!controller.signal.aborted) setAvailability('AI scan is unavailable. Manual presets are ready.'); });
     return () => { controller.abort(); request.current?.abort(); };
-  }, []);
+  }, [session, session.authorized, session.publishing]);
   function draft(suggestion: Suggestion, source: Draft['source']): Draft {
     const matches = session.config.equipment.filter((equipment) => equipment.name.toLocaleLowerCase() === suggestion.name.toLocaleLowerCase());
     return { ...suggestion, id: crypto.randomUUID(), source, equipmentId: matches.length === 1 ? matches[0]!.id : '' };
   }
   function capture() {
-    setMessage(null); setConsent(false);
+    setMessage(null); setConsent(readVisionConsent());
     const camera = session.cameras.get(cameraId);
     if (!camera || !camera.sampleFrame(performance.now()) || camera.frameAt === null || performance.now() - camera.frameAt >= 5_000) {
       setMessage('Start a camera with fresh video before capturing a setup still.'); return;
@@ -68,9 +76,29 @@ export function EquipmentAssist({ session }: { session: OwnerSession }) {
     } catch { setMessage('Could not capture this source. Use manual presets.'); }
     finally { canvas.width = 0; canvas.height = 0; }
   }
+  function captureDataUrl() {
+    const camera = session.cameras.get(cameraId);
+    if (!camera || !camera.sampleFrame(performance.now()) || camera.frameAt === null || performance.now() - camera.frameAt >= 5_000) {
+      setMessage('Connect this camera and wait for a fresh frame before scanning.'); return null;
+    }
+    const video = camera.video;
+    if (!video.videoWidth || !video.videoHeight) { setMessage('The camera image is not ready yet. Try again in a moment.'); return null; }
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale)); canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) { setMessage('Still capture is unavailable in this browser. Add equipment manually.'); return null; }
+    try {
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+      if (dataUrl.length > 1_000_000) { setMessage('Still is too large. Add equipment manually.'); return null; }
+      return { dataUrl, cameraId, mode: camera.mode };
+    } catch { setMessage('Could not capture this camera. Add equipment manually.'); return null; }
+    finally { canvas.width = 0; canvas.height = 0; }
+  }
   async function loadPhoto(selectedFile: File | null) {
     if (!selectedFile) return;
-    setMessage(null); setConsent(false);
+    setMessage(null); setConsent(readVisionConsent());
     if (!selectedFile.type.startsWith('image/')) { setMessage('Select a JPEG, PNG, or WebP gym photo.'); return; }
     const url = URL.createObjectURL(selectedFile);
     const img = new Image();
@@ -90,23 +118,23 @@ export function EquipmentAssist({ session }: { session: OwnerSession }) {
     } catch { setMessage('Could not read that photo file. Try a standard JPEG or PNG.'); }
     finally { URL.revokeObjectURL(url); }
   }
-  async function scan() {
-    if (!frame || !consent || !enabled || scanning || request.current) return;
+  async function scanFrame(nextFrame: { dataUrl: string; cameraId: string; mode: string }) {
+    if (!consent || !enabled || scanning || request.current) return;
     const controller = new AbortController(); request.current = controller;
     const timeout = setTimeout(() => controller.abort(), 25_000);
     setScanning(true); setMessage(null);
     try {
-      const response = await fetch('/api/local/vision', { method: 'POST', headers: ownerHeaders(),
-        body: JSON.stringify({ imageDataUrl: frame.dataUrl, consent: true }), signal: controller.signal });
+      const response = await fetch('/api/local/vision', { method: 'POST', headers: session.getAnalyzerHeaders(),
+        body: JSON.stringify({ imageDataUrl: nextFrame.dataUrl, consent: true }), signal: controller.signal });
       if (!response.ok) throw new Error(response.status === 429 ? 'Wait ten seconds between scans.' : 'AI scan failed. Use manual presets or retry explicitly.');
       const result = z.object({ suggestions: z.array(suggestionSchema).max(12), provider: z.literal('OpenAI') }).parse(await response.json());
       if (controller.signal.aborted) return;
       setDrafts(result.suggestions.map((suggestion) => draft(suggestion, 'AI')));
-      if (session.config.cameras.some((c) => c.id === frame.cameraId)) {
-        session.selectedCameraId = frame.cameraId; session.notify();
+      if (session.config.cameras.some((c) => c.id === nextFrame.cameraId)) {
+        session.selectedCameraId = nextFrame.cameraId; session.notify();
       }
       setMessage(result.suggestions.length ? 'Review every suggestion. Confirm individually or confirm all to register equipment.' : 'No equipment suggestions returned. Add only what you can verify using manual presets.');
-      setFrame(null); setConsent(false);
+      setFrame(null); setConsent(readVisionConsent());
     } catch (error) {
       if (request.current === controller) setMessage(controller.signal.aborted ? 'Scan stopped or timed out. No equipment was changed.' : error instanceof Error ? error.message : 'Scan unavailable. Use manual presets.');
     } finally {
@@ -114,10 +142,36 @@ export function EquipmentAssist({ session }: { session: OwnerSession }) {
       if (request.current === controller) { request.current = null; setScanning(false); }
     }
   }
+  async function scan() {
+    if (!frame) return;
+    await scanFrame(frame);
+  }
+  async function scanCurrentCamera() {
+    if (!enabled || scanning) return;
+    const nextFrame = captureDataUrl();
+    if (!nextFrame) return;
+    setFrame(nextFrame);
+    if (!consent) {
+      setMessage('Allow one camera still to be sent for equipment suggestions, then tap Scan again.');
+      return;
+    }
+    await scanFrame(nextFrame);
+  }
   function update(id: string, next: Partial<Draft>) { setDrafts((items) => items.map((item) => item.id === id ? { ...item, ...next } : item)); }
-  return <section className="gf-equipment-assist" aria-label="Assisted equipment setup">
-    <h3>Quick equipment setup</h3>
-    <p className="gf-hint">Confirm the equipment, then draw its usage zone. Suggestions never determine live availability.</p>
+  return <section className="gf-equipment-assist" aria-label="Camera equipment setup">
+    <div className="gf-equipment-assist__heading">
+      <div><h3>Identify equipment in this camera</h3><p className="gf-hint">Scan one fresh frame, confirm the stations you can see, then draw their zones. Live occupancy still comes from local person detection.</p></div>
+      <span className={`gf-setup-status ${enabled ? 'is-ready' : ''}`}>{enabled ? 'AI ready' : 'Manual setup'}</span>
+    </div>
+    <div className="gf-equipment-assist__primary-actions">
+      <button type="button" className="gf-btn gf-btn--primary" disabled={!cameraId || scanning} onClick={() => { if (!enabled) setMessage('AI scan is unavailable. Open “More ways to add” and choose a manual equipment preset.'); else void scanCurrentCamera(); }}>
+        {scanning ? 'Identifying equipment…' : enabled ? 'Scan current camera' : 'Choose equipment manually'}
+      </button>
+      {!cameraId && <span className="gf-hint">Connect a device camera above first.</span>}
+      {enabled && !consent && <label className="gf-equipment-consent"><input type="checkbox" checked={consent} disabled={scanning} onChange={(event) => { setConsent(event.target.checked); if (event.target.checked) saveVisionConsent(); }} />Allow one still frame to be sent to OpenAI for setup suggestions</label>}
+    </div>
+    <details className="gf-equipment-assist__more"><summary>More ways to add or review equipment</summary>
+    <p className="gf-hint">{availability} Manual presets are always available. AI suggestions are tentative and never set occupancy.</p>
     <label>Camera for mapping<select value={cameraId} disabled={scanning} onChange={(event) => { session.selectedCameraId = event.target.value; session.notify(); setFrame(null); setConsent(false); }}>
       {!cameraId && <option value="">Start or configure a camera first</option>}
       {session.config.cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.name} · {camera.mode.toUpperCase()}</option>)}
@@ -125,7 +179,7 @@ export function EquipmentAssist({ session }: { session: OwnerSession }) {
     <p className="gf-hint">Manual presets — owner selected, not AI recognition</p>
     <div className="gf-equipment-presets">{presets.map((preset) => <button key={preset.name} type="button" disabled={drafts.length >= 12 || scanning}
       onClick={() => { setDrafts((items) => [...items, draft(preset, 'manual')]); setMessage(null); }}>{preset.name}</button>)}</div>
-    <details><summary>Optional AI equipment suggestions</summary>
+    <details><summary>Upload a different gym photo</summary>
       <p className="gf-hint">{availability} Live person detection runs locally and does not recognize gym equipment.</p>
       {enabled && <>
         <p className="gf-hint">Capture a camera still or upload one gym floor photo. Sending shares that single image with OpenAI (api.openai.com). Continuous video is never sent; suggestions always require your confirmation.</p>
@@ -141,6 +195,7 @@ export function EquipmentAssist({ session }: { session: OwnerSession }) {
             <button type="button" onClick={() => { request.current?.abort(); setFrame(null); setConsent(false); }}>Discard still{scanning ? ' / stop request' : ''}</button></div>
         </div>}
       </>}
+    </details>
     </details>
     {message && <p role="status">{message}</p>}
     {drafts.length > 1 && <div className="gf-form-row">
