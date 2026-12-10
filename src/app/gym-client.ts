@@ -73,11 +73,23 @@ export function useGym(preferSavedOwner = false) {
       try {
         const join = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('join') : null;
         const savedOwner = preferSavedOwner ? getSavedOwnerGym() : null;
+        if (preferSavedOwner && !savedOwner) {
+          const isLocal = typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+          if (!isLocal) {
+            if (active) { setGym(null); setError(null); setLoaded(true); }
+            return;
+          }
+        }
+        const savedMemberGymId = !preferSavedOwner && typeof localStorage !== 'undefined'
+          ? localStorage.getItem('gymflow.membership.gymId.v1')
+          : null;
         const query = join
           ? `/gym?join=${encodeURIComponent(join)}`
           : savedOwner
             ? `/gym?id=${encodeURIComponent(savedOwner.gymId)}`
-            : '/gym';
+            : savedMemberGymId
+              ? `/gym?id=${encodeURIComponent(savedMemberGymId)}`
+              : '/gym';
         const data = await gymRequest(query, savedOwner ? { headers: ownerHeaders(false) } : {});
         const next = data.gym === null ? null : gymSchema.parse(data.gym);
         if (active) { setGym(next); setError(null); setLoaded(true); }
