@@ -27,7 +27,37 @@ import {
   ZoneCoverageCard,
 } from './owner/OwnerSections.js';
 import { ModalDialog, ToastStack, useToasts } from './feedback.js';
+import { SpotlightTour, useSpotlightTour } from './SpotlightTour.js';
+import type { TourStep } from './SpotlightTour.js';
 import './ui.css';
+
+const OWNER_TOUR_STEPS: TourStep[] = [
+  {
+    selector: '[data-tour="owner-add-camera"]',
+    title: '1. Connect Any Camera',
+    description: 'Use a webcam, USB camera, recorded clip, or pair a smartphone over HTTPS. Video stays local on your device.',
+  },
+  {
+    selector: '[data-tour="owner-share-qr"]',
+    title: '2. Share Member QR Code',
+    description: 'Open your gym QR code right here so members scan once and join with live equipment updates.',
+  },
+  {
+    selector: '.gf-card--cameras',
+    title: '3. Live Camera Analysis',
+    description: 'Watch local person detection and zone occupancy update in real time.',
+  },
+  {
+    selector: '.gf-card--equipment',
+    title: '4. Equipment Status',
+    description: 'Track Available, Occupied, and Unknown stations or override availability manually.',
+  },
+  {
+    selector: '.gf-sidebar-nav',
+    title: '5. Manage Everything',
+    description: 'Switch between Dashboard, Cameras, Equipment, Analytics, Members, and Settings.',
+  },
+];
 
 /** Presentational owner console matching approved desktop design & frozen OwnerViewProps. */
 export function OwnerView(props: OwnerViewProps) {
@@ -38,6 +68,7 @@ export function OwnerView(props: OwnerViewProps) {
     props.onSectionChange?.(next);
   };
   const { toasts, pushToast, dismissToast } = useToasts();
+  const tour = useSpotlightTour('gymflow.tour.owner.v1', true);
   const [qrOpen, setQrOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [qrUrl, setQrUrl] = useState('');
@@ -151,14 +182,18 @@ export function OwnerView(props: OwnerViewProps) {
           </div>
 
           <div className="gf-owner-actions">
+            <button type="button" className="gf-btn gf-btn--secondary" onClick={tour.start}>
+              Tour
+            </button>
             <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setGuideOpen(true)}>
               Guide
             </button>
-            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setQrOpen(true)}>
+            <button type="button" data-tour="owner-share-qr" className="gf-btn gf-btn--secondary" onClick={() => setQrOpen(true)}>
               Share QR
             </button>
             <button
               type="button"
+              data-tour="owner-add-camera"
               className="gf-btn gf-btn--primary"
               onClick={openSetup}
             >
@@ -454,6 +489,7 @@ export function OwnerView(props: OwnerViewProps) {
           <div className="gf-tour-item"><span className="gf-tour-num">3</span><div><strong>Share your QR code</strong><p>Members scan once to get live occupancy and one-tap workout rerouting.</p></div></div>
         </div>
       </ModalDialog>
+      <SpotlightTour open={tour.open} steps={OWNER_TOUR_STEPS} onClose={tour.finish} />
     </div>
   );
 }
