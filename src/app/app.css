@@ -462,10 +462,83 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gf-toast, .gf-modal, .gf-modal-backdrop, .gf-anim-in, .gf-anim-pop {
+  .gf-toast, .gf-modal, .gf-modal-backdrop, .gf-anim-in, .gf-anim-pop, .gf-tour-spotlight {
     animation: none;
+    transition: none;
   }
 }
+
+/* Interactive Spotlight Walkthrough */
+.gf-tour-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: auto;
+}
+.gf-tour-dim {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 25, 21, 0.56);
+}
+.gf-tour-spotlight {
+  position: fixed;
+  border-radius: 14px;
+  box-shadow: 0 0 0 9999px rgba(20, 25, 21, 0.56), 0 0 0 3px #d4f19b;
+  pointer-events: none;
+  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+.gf-tour-card {
+  position: fixed;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gf-tour-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gf-tour-step-badge {
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.gf-tour-skip {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+.gf-tour-skip:hover { color: var(--text); }
+.gf-tour-card h3 { margin: 2px 0 0; font-size: 17px; }
+.gf-tour-card p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.gf-tour-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+}
+.gf-tour-dots { display: flex; gap: 5px; align-items: center; }
+.gf-tour-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #d9dcd6;
+}
+.gf-tour-dot.is-active { width: 16px; background: #232323; }
+.gf-tour-actions { display: flex; gap: 6px; }
 
 @media (max-width: 960px) {
   .gf-landing-grid,

@@ -2,12 +2,38 @@ import { useEffect, useState } from 'react';
 import { useGym } from './gym-client.js';
 import { BrandWordmark, StatusPill } from '../ui/components.js';
 import { ModalDialog, ToastStack, useToasts } from '../ui/feedback.js';
+import { SpotlightTour, useSpotlightTour } from '../ui/SpotlightTour.js';
+import type { TourStep } from '../ui/SpotlightTour.js';
 import { CameraIcon, CheckIcon, ChevronRightIcon, DumbbellIcon, HomeIcon, PlayIcon, SwapIcon } from '../ui/icons.js';
 import '../ui/ui.css';
+
+const LANDING_TOUR_STEPS: TourStep[] = [
+  {
+    selector: '[data-tour="hero-sim"]',
+    title: 'Live Floor Preview',
+    description: 'Toggle Bench Press here to see how busy-machine detection triggers a one-tap workout reroute.',
+  },
+  {
+    selector: '[data-tour="try-demo"]',
+    title: 'Try the Interactive Simulator',
+    description: 'Explore the full gym floor + member workout flow with sample stations and zero setup.',
+  },
+  {
+    selector: '[data-tour="member-card"]',
+    title: 'Gym Member App',
+    description: 'Join a gym via QR, generate AI workouts around open stations, and track sets and rest timers.',
+  },
+  {
+    selector: '[data-tour="owner-card"]',
+    title: 'Gym Owner Console',
+    description: 'Connect any webcam or phone camera, scan equipment with AI, and share your member QR code.',
+  },
+];
 
 export default function LandingPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { gym, loaded } = useGym();
   const { toasts, pushToast, dismissToast } = useToasts();
+  const tour = useSpotlightTour('gymflow.tour.landing.v1', true);
   const [benchBusy, setBenchBusy] = useState(true);
   const [rerouted, setRerouted] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -79,8 +105,11 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
       <header className="gf-landing-header">
         <BrandWordmark subtitle="Smart Gym Routing" />
         <nav className="gf-landing-nav" aria-label="Primary navigation">
+          <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={tour.start}>
+            Start Tour
+          </button>
           <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setHelpOpen(true)}>
-            How it works
+            Overview
           </button>
           <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/exercises')}>
             Exercises
@@ -103,7 +132,7 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
               GymFlow sees which stations are free in real time and automatically adapts your workout order—so you keep moving instead of standing around.
             </p>
             <div className="gf-landing-cta-row">
-              <button type="button" className="gf-btn gf-btn--primary" onClick={() => onNavigate('/demo')}>
+              <button type="button" data-tour="try-demo" className="gf-btn gf-btn--primary" onClick={() => onNavigate('/demo')}>
                 <PlayIcon size={16} />
                 <span>Try Live Simulator</span>
               </button>
@@ -117,7 +146,7 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
             </p>
           </div>
 
-          <div className="gf-hero-sim" aria-label="Interactive product preview">
+          <div className="gf-hero-sim" data-tour="hero-sim" aria-label="Interactive product preview">
             <div className="gf-hero-sim-head">
               <strong>Live Floor Preview</strong>
               <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={toggleSim}>
@@ -165,7 +194,7 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
         </section>
 
         <section className="gf-landing-grid" aria-label="Choose your workspace">
-          <article className="gf-landing-card gf-anim-in">
+          <article className="gf-landing-card gf-anim-in" data-tour="member-card">
             <div className="gf-landing-card-top">
               <span className="gf-icon-badge" aria-hidden="true"><DumbbellIcon size={18} /></span>
               <span className="gf-inline-tag">For Lifters</span>
@@ -180,7 +209,7 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
             </div>
           </article>
 
-          <article className="gf-landing-card gf-anim-in">
+          <article className="gf-landing-card gf-anim-in" data-tour="owner-card">
             <div className="gf-landing-card-top">
               <span className="gf-icon-badge" aria-hidden="true"><CameraIcon size={18} /></span>
               <span className="gf-inline-tag">For Gyms</span>
@@ -211,6 +240,7 @@ export default function LandingPage({ onNavigate }: { onNavigate: (path: string)
           </article>
         </section>
       </main>
+      <SpotlightTour open={tour.open} steps={LANDING_TOUR_STEPS} onClose={tour.finish} />
     </div>
   );
 }
