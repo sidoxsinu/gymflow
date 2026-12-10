@@ -7,6 +7,7 @@ import {
   formatAgeMs,
   formatClockTime,
   modeLabel,
+  peakOccupiedHour,
   statusLabel,
 } from '../format.js';
 import {
@@ -495,13 +496,17 @@ export function AnalyticsCard({
   machines,
   utilization,
   summary,
+  events,
 }: {
   machines: PublicMachine[];
   utilization: ObservedUtilization[];
   summary: OwnerSummary;
+  events: EquipmentEvent[];
 }) {
   const machineMap = new Map(machines.map((m) => [m.id, m]));
   const hasSamples = utilization.some((u) => u.knownSeconds > 0 || u.unknownSeconds > 0);
+  const peakHour = peakOccupiedHour(events);
+  const fullNow = machines.length > 0 && summary.occupiedCount === machines.length;
 
   return (
     <section className="gf-card" aria-labelledby="gf-analytics-heading">
@@ -518,6 +523,12 @@ export function AnalyticsCard({
         <span className="gf-inline-tag">Session Measured</span>
       </div>
 
+      <div className="gf-manager-insights" aria-label="Manager live summary">
+        <article><span>Live now</span><strong>{summary.occupiedCount} / {summary.totalMachines}</strong><small>occupied</small></article>
+        <article><span>Full right now</span><strong>{fullNow ? 'Yes' : 'No'}</strong><small>{fullNow ? 'every station occupied' : `${summary.availableCount} available · ${summary.unknownCount} unknown`}</small></article>
+        <article><span>Peak session hour</span><strong>{peakHour?.label ?? '—'}</strong><small>{peakHour ? `${peakHour.transitions} occupied transitions` : 'More live events needed'}</small></article>
+        <article><span>Observed coverage</span><strong>{summary.overallCoveragePct === null ? '—' : `${summary.overallCoveragePct}%`}</strong><small>fresh, usable camera evidence</small></article>
+      </div>
       {!hasSamples ? (
         <div className="gf-empty-box gf-empty-box--compact">
           <p className="gf-empty-title">Awaiting observation samples</p>

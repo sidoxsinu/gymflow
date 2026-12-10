@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { machine } from '../../shared/test-fixtures.js';
 import type { MemberViewProps, OwnerViewProps } from '../../shared/views.js';
-import { buildWeekStrip, computeOwnerSummary, formatAgeMs } from './format.js';
+import { buildWeekStrip, computeOwnerSummary, formatAgeMs, peakOccupiedHour } from './format.js';
 import { MemberView } from './MemberView.js';
 import { OwnerView } from './OwnerView.js';
 
@@ -161,6 +161,16 @@ describe('UI formatting and pure summary derivation', () => {
     expect(formatAgeMs(null)).toBe('None');
     expect(formatAgeMs(400)).toBe('<1s ago');
     expect(formatAgeMs(65_000)).toBe('1m 5s ago');
+  });
+
+  it('derives the peak occupied hour only from live occupancy transitions', () => {
+    const peak = peakOccupiedHour([
+      { id: '1', equipmentId: 'M001', previous: 'available', status: 'occupied', atMs: new Date(2026, 11, 10, 18, 5).getTime(), mode: 'live', reason: 'camera' },
+      { id: '2', equipmentId: 'M002', previous: 'available', status: 'occupied', atMs: new Date(2026, 11, 10, 18, 20).getTime(), mode: 'live', reason: 'camera' },
+      { id: '3', equipmentId: 'M003', previous: 'available', status: 'occupied', atMs: new Date(2026, 11, 10, 17, 20).getTime(), mode: 'recorded', reason: 'recording' },
+    ]);
+    expect(peak?.transitions).toBe(2);
+    expect(peak?.label).toMatch(/18:00/);
   });
 });
 

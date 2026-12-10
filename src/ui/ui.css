@@ -1197,6 +1197,12 @@
 }
 
 /* Events & Analytics */
+.gf-manager-insights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.gf-manager-insights article { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-subtle); }
+.gf-manager-insights span, .gf-manager-insights small { display: block; color: var(--muted); font-size: 11px; }
+.gf-manager-insights strong { display: block; margin: 4px 0 2px; font-size: 20px; line-height: 1.1; }
+@media (max-width: 760px) { .gf-manager-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 430px) { .gf-manager-insights { grid-template-columns: 1fr; } }
 .gf-event-list {
   display: flex;
   flex-direction: column;

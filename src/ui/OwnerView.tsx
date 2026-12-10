@@ -322,6 +322,7 @@ export function OwnerView(props: OwnerViewProps) {
                   machines={props.machines}
                   utilization={props.utilization}
                   summary={summary}
+                  events={props.events}
                 />
               </div>
 
@@ -382,6 +383,7 @@ export function OwnerView(props: OwnerViewProps) {
                 machines={props.machines}
                 utilization={props.utilization}
                 summary={summary}
+                events={props.events}
               />
               <EventsCard
                 events={props.events}
