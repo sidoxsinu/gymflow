@@ -460,6 +460,17 @@
   color: var(--occupied);
 }
 
+.gf-btn--danger-outline {
+  background: var(--surface);
+  color: var(--occupied);
+  border-color: rgba(165, 46, 36, 0.35);
+}
+
+.gf-btn--danger-outline:hover:not(:disabled) {
+  background: var(--occupied-bg);
+  border-color: var(--occupied);
+}
+
 .gf-btn--full {
   width: 100%;
   min-height: 48px;
@@ -561,6 +572,9 @@
 .gf-sidebar-bottom {
   padding-top: 12px;
   border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .gf-sidebar-btn {
@@ -589,6 +603,15 @@
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
+}
+
+.gf-sidebar-btn--danger {
+  color: var(--occupied);
+}
+
+.gf-sidebar-btn--danger:hover {
+  background: var(--occupied-bg);
+  color: var(--occupied);
 }
 
 .gf-owner-body {
@@ -871,6 +894,18 @@
   position: static;
 }
 
+.gf-owner-camera-row .gf-camera-grid--single {
+  grid-template-columns: minmax(0, 520px);
+}
+
+.gf-owner-camera-row .gf-camera-slot video,
+.gf-owner-camera-row .gf-camera-slot canvas,
+.gf-owner-camera-row .gf-camera-slot img {
+  width: 100%;
+  height: auto;
+  max-height: none;
+}
+
 .gf-owner .gf-setup-card[hidden] {
   display: none;
 }
@@ -972,7 +1007,10 @@
   width: 100%;
   border-radius: 12px;
   overflow: hidden;
-  background: #181818;
+  background: transparent;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
 .gf-camera-slot video,
@@ -980,7 +1018,9 @@
 .gf-camera-slot img {
   display: block;
   width: 100%;
+  max-width: 100%;
   height: auto;
+  max-height: none;
 }
 
 .gf-inline-alert {
@@ -2604,6 +2644,9 @@
   .gf-sidebar-bottom {
     padding-top: 0;
     border-top: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .gf-owner-body {

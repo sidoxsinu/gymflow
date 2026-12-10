@@ -45,11 +45,19 @@ export function CameraSurface({ camera, zones, equipment, editing, selectedEquip
         }} onPointerCancel={() => { origin.current = null; setDraft(null); }}>
         {zones.map((zone) => <g key={zone.id}>
           <rect {...{ x: zone.rect.x, y: zone.rect.y, width: zone.rect.w, height: zone.rect.h }} fill="transparent" stroke={zone.enabled ? '#d4f19b' : '#bcbcbc'} strokeWidth="0.005" />
-          <text x={zone.rect.x + 0.008} y={Math.min(0.98, zone.rect.y + 0.035)} fontSize="0.025" fill="#fff" stroke="#111" strokeWidth="0.001" paintOrder="stroke">{equipment.find((item) => item.id === zone.equipmentId)?.name ?? zone.equipmentId}</text>
         </g>)}
         {camera.boxes.map((box, index) => <rect key={index} x={box.rect.x} y={box.rect.y} width={box.rect.w} height={box.rect.h} fill="none" stroke="#fff" strokeWidth="0.004" strokeDasharray="0.01" />)}
         {draft && <rect x={draft.x} y={draft.y} width={draft.w} height={draft.h} fill="rgba(212,241,155,.2)" stroke="#d4f19b" strokeWidth="0.005" />}
       </svg>
+      {zones.map((zone) => (
+        <span
+          key={`tag-${zone.id}`}
+          className="gf-zone-tag"
+          style={{ left: `${zone.rect.x * 100}%`, top: `${zone.rect.y * 100}%` }}
+        >
+          {equipment.find((item) => item.id === zone.equipmentId)?.name ?? zone.equipmentId}
+        </span>
+      ))}
       <button
         type="button"
         className="gf-camera-add-equipment"
