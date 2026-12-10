@@ -1,5 +1,7 @@
 # Developer guide
 
+> **Updated release notes:** Public HTTPS deployment (`render.yaml`, `https://gymflow-fgox.onrender.com`), Supabase Postgres persistence (`server/supabase.ts`), installable PWA (`public/manifest.webmanifest`, `public/sw.js`), remote smartphone camera node (`/camera`), and SaaS navigation (`/`, `/demo`, `/exercises`) are documented in [README.md](README.md) and [handoff/GF-05.md](handoff/GF-05.md).
+
 ## Architecture and ownership
 
 One React/Vite/TypeScript app and one Express REST/SSE relay, with no database or required cloud inference. Optional equipment setup assistance uses a separately consented still, not the local occupancy video stream. `shared/api.ts` defines network schemas/constants; `shared/domain.ts` defines equipment/config/workout models; `shared/views.ts` defines presentation props. Use `.js` import suffixes for compiled Node compatibility.
