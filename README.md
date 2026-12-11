@@ -24,6 +24,7 @@ GymFlow connects live camera-based equipment occupancy detection with adaptive m
 
 - **Gym Owner Console (`/owner`):**
   - Guided 3-step **Quick Setup** checklist (`Camera + equipment -> Map zones -> Invite members`); the first step keeps one-click camera connection, equipment suggestions/manual presets and station selection together.
+  - First-run gating keeps camera, equipment, analytics and member controls hidden until the owner creates a gym.
   - Create and manage gyms (`POST /api/gyms`, `PUT /api/gym`) with owner email/password accounts and per-gym tenant checks. Registration uses a short memorable password (6+ characters; no symbol rules). Legacy passcodes remain server-side only for local compatibility.
   - Add, edit, categorize, search, filter, and remove equipment (`GET/PUT /api/owner/config`) persisted in Supabase Postgres.
   - Browser-based **COCO-SSD** person detection (`@tensorflow/tfjs` + `@tensorflow-models/coco-ssd`) across built-in webcams, USB cameras, consented local recordings, and **QR-paired smartphone/external camera nodes (`/camera`)** over HTTPS, plus RTSP/ONVIF stream bridge guidance for IP cameras.
