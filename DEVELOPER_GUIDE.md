@@ -1,6 +1,6 @@
 # Developer guide
 
-> **Updated release notes:** Public HTTPS deployment (`render.yaml`, `https://gymflow-fgox.onrender.com`), Supabase Postgres persistence (`server/supabase.ts`), installable PWA (`public/manifest.webmanifest`, `public/sw.js`), remote smartphone camera node (`/camera`), and SaaS navigation (`/`, `/demo`, `/exercises`) are documented in [README.md](README.md) and [handoff/GF-05.md](handoff/GF-05.md).
+> **Updated release notes:** Public HTTPS deployment (`render.yaml`, `https://gymflow-fgox.onrender.com`), Supabase Postgres persistence (`server/supabase.ts`), installable PWA (`public/manifest.webmanifest`, `public/sw.js`), remote smartphone camera node (`/camera`), and public navigation (`/`, `/owner`, `/workout`, `/exercises`) are documented in [README.md](README.md) and [handoff/GF-05.md](handoff/GF-05.md). The old interactive `/demo` fixture is not a public route.
 
 ## Architecture and ownership
 
@@ -42,7 +42,7 @@ COCO-SSD runs on the owner Mac and detects persons approximately; it does not id
 
 ## Gym onboarding and profile storage
 
-The owner registers or signs in, names a gym, then shares the generated QR/link. New owner workspaces start with no equipment, camera, member or analytics fixtures. The `/demo` route is an isolated simulated sample and never seeds the real owner workspace. Members supply display name, goal, experience, equipment preferences and time budget; no health data or account password is requested. `server/gym.ts` persists records in ignored local JSON during development and Supabase Postgres in the hosted deployment. Only password/token hashes are stored server-side; opaque member and owner session tokens remain in browser storage. `/api/me` validates active membership. Owner controls can deactivate/reactivate members. Home-only profiles are browser-local.
+The owner registers or signs in, names a gym, then shares the generated QR/link. Until a gym exists, the owner sees only the create-gym step; camera, equipment, analytics and member sections unlock after creation. New owner workspaces start with no equipment, camera, member or analytics fixtures. The old `/demo` fixture remains isolated for tests and never seeds the real owner workspace; it is not linked by the public app. Members supply display name, goal, experience, equipment preferences and time budget; no health data or account password is requested. `server/gym.ts` persists records in ignored local JSON during development and Supabase Postgres in the hosted deployment. Only password/token hashes are stored server-side; opaque member and owner session tokens remain in browser storage. `/api/me` validates active membership. Owner controls can deactivate/reactivate members. Home-only profiles are browser-local.
 
 ## Workout behavior
 
