@@ -6,6 +6,7 @@ import { playUiSound } from '../ui/sounds.js';
 import '../ui/ui.css';
 
 const LandingPage = lazy(() => import('./LandingPage.js'));
+const DemoSandboxRoute = lazy(() => import('./DemoSandboxRoute.js'));
 const ExerciseLibraryRoute = lazy(() => import('./ExerciseLibraryRoute.js'));
 const CameraNodeRoute = lazy(() => import('./CameraNodeRoute.js'));
 const OwnerRoute = lazy(() => import('./OwnerRoute.js'));
@@ -18,6 +19,7 @@ const MEMBER_PATHS = ['/workout', '/plan', '/home'];
 function routeGroupFor(path: string): string {
   if (import.meta.env.DEV && path === '/__preview' && Preview) return 'preview';
   if (path === '/') return 'landing';
+  if (path === '/demo') return 'demo';
   if (path === '/exercises') return 'exercises';
   if (path === '/camera') return 'camera';
   if (OWNER_PATHS.includes(path)) return 'owner';
@@ -67,6 +69,7 @@ export function App() {
   let screen;
   if (group === 'preview' && Preview) screen = <Preview />;
   else if (group === 'landing') screen = <LandingPage onNavigate={navigate} />;
+  else if (group === 'demo') screen = <DemoSandboxRoute onNavigate={navigate} />;
   else if (group === 'exercises') screen = <ExerciseLibraryRoute onNavigate={navigate} />;
   else if (group === 'camera') screen = <CameraNodeRoute onNavigate={navigate} />;
   else if (group === 'owner') screen = <OwnerRoute pathname={path} onNavigate={navigate} />;
