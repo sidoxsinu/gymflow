@@ -16,10 +16,12 @@ import {
   BellIcon,
   CameraIcon,
   ChartIcon,
+  CheckIcon,
   ChevronRightIcon,
   DumbbellIcon,
   EquipmentGlyph,
   LayersIcon,
+  SearchIcon,
   SlidersIcon,
   SwapIcon,
   TrashIcon,
@@ -229,14 +231,17 @@ export function EquipmentStatusCard({
       ) : expandedAll ? (
         <>
           <div className="gf-equip-filters">
-            <input
-              type="search"
-              className="gf-input"
-              aria-label="Filter equipment"
-              placeholder="Search equipment…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+            <div className="gf-search-field">
+              <SearchIcon size={15} className="gf-search-field-icon" />
+              <input
+                type="search"
+                className="gf-input gf-input--with-icon"
+                aria-label="Filter equipment"
+                placeholder="Search station…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
             <div className="gf-filter-pills" role="group" aria-label="Filter by availability">
               {(['all', 'available', 'occupied', 'unknown'] as const).map((st) => (
                 <button
@@ -298,21 +303,24 @@ export function EquipmentStatusCard({
                           className="gf-btn gf-btn--xs"
                           onClick={() => onManualReport(machine.id, 'available')}
                         >
-                          Mark Available
+                          <CheckIcon size={13} />
+                          <span>Available</span>
                         </button>
                         <button
                           type="button"
                           className="gf-btn gf-btn--xs"
                           onClick={() => onManualReport(machine.id, 'occupied')}
                         >
-                          Mark Occupied
+                          <AlertIcon size={13} />
+                          <span>Occupied</span>
                         </button>
                         <button
                           type="button"
                           className="gf-btn gf-btn--xs gf-btn--ghost"
                           onClick={() => onSelectEquipment(machine.id)}
                         >
-                          Map Zone
+                          <SlidersIcon size={13} />
+                          <span>Map Zone</span>
                         </button>
                       </div>
                     </td>
@@ -439,9 +447,7 @@ export function EventsCard({
           </span>
           <div>
             <h2 id="gf-events-heading">Equipment Transitions</h2>
-            <p className="gf-card-sub">
-              Measured status changes logged locally this session.
-            </p>
+            <p className="gf-card-sub">Session state changes</p>
           </div>
         </div>
         {onViewAll && events.length > 0 && (
@@ -517,7 +523,7 @@ export function AnalyticsCard({
           </span>
           <div>
             <h2 id="gf-analytics-heading">Analytics</h2>
-            <p className="gf-card-sub">Usage measured from camera updates.</p>
+            <p className="gf-card-sub">Measured session usage</p>
           </div>
         </div>
         <span className="gf-inline-tag">Session Measured</span>
@@ -525,9 +531,9 @@ export function AnalyticsCard({
 
       <div className="gf-manager-insights" aria-label="Manager live summary">
         <article><span>Live now</span><strong>{summary.occupiedCount} / {summary.totalMachines}</strong><small>occupied</small></article>
-        <article><span>Full right now</span><strong>{fullNow ? 'Yes' : 'No'}</strong><small>{fullNow ? 'every station occupied' : `${summary.availableCount} available · ${summary.unknownCount} unknown`}</small></article>
-        <article><span>Peak session hour</span><strong>{peakHour?.label ?? '—'}</strong><small>{peakHour ? `${peakHour.transitions} occupied transitions` : 'More live events needed'}</small></article>
-        <article><span>Observed coverage</span><strong>{summary.overallCoveragePct === null ? '—' : `${summary.overallCoveragePct}%`}</strong><small>fresh, usable camera evidence</small></article>
+        <article><span>All busy</span><strong>{fullNow ? 'Yes' : 'No'}</strong><small>{fullNow ? 'all stations full' : `${summary.availableCount} free · ${summary.unknownCount} unknown`}</small></article>
+        <article><span>Peak hour</span><strong>{peakHour?.label ?? '—'}</strong><small>{peakHour ? `${peakHour.transitions} occupied` : 'Needs live events'}</small></article>
+        <article><span>Coverage</span><strong>{summary.overallCoveragePct === null ? '—' : `${summary.overallCoveragePct}%`}</strong><small>known camera time</small></article>
       </div>
       {!hasSamples ? (
         <div className="gf-empty-box gf-empty-box--compact">
@@ -636,8 +642,7 @@ export function AnalyticsCard({
             )}
 
             <p className="gf-p0-note">
-              Active member counts and wait-time savings are omitted in P0 because phone
-              plans stay local and camera counts do not measure unique people.
+              Counts only measured camera time; member plans stay local.
             </p>
           </aside>
         </div>
@@ -753,20 +758,15 @@ export function AlertsCard({
             <BellIcon size={18} />
           </span>
           <div>
-            <h2 id="gf-alerts-heading">Alerts & Coverage Actions</h2>
-            <p className="gf-card-sub">
-              Quick actions from the latest camera updates.
-            </p>
+            <h2 id="gf-alerts-heading">Coverage Alerts</h2>
           </div>
         </div>
       </div>
 
       {summary.alerts.length === 0 ? (
         <div className="gf-empty-box gf-empty-box--compact">
+          <CheckIcon size={20} />
           <p className="gf-empty-title">All monitored equipment healthy</p>
-          <p className="gf-empty-desc">
-            Every registered machine has fresh, non-conflicting observation coverage.
-          </p>
         </div>
       ) : (
         <ul className="gf-alert-list">

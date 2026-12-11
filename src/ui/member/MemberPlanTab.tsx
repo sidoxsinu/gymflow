@@ -12,14 +12,19 @@ import type { MemberViewProps, ConnectionState } from '../../../shared/views.js'
 import { formatDurationSeconds } from '../format.js';
 import {
   AlertIcon,
+  BoltIcon,
+  ClockIcon,
   DumbbellIcon,
   EquipmentGlyph,
   HomeIcon,
   LayersIcon,
   LockIcon,
+  PlayIcon,
+  SlidersIcon,
   UnlockIcon,
 } from '../icons.js';
 import { StatusPill } from '../components.js';
+import { StaggerGroup } from '../motion.js';
 import { manualSourceLabel } from './equipmentSource.js';
 import { defaultHomeSetup, homeExerciseBlock } from '../../features/home/home.js';
 import type { HomeSetup } from '../../features/home/home.js';
@@ -168,7 +173,18 @@ export function MemberPlanTab({
         </div>
       )}
 
-      {profile && <section className="gf-m-card"><h2>Your preferences</h2><p className="gf-m-subtitle">{profile.goal} · {profile.level} · {profile.timeBudgetMinutes} min</p></section>}
+      <StaggerGroup triggerKey={planMode} className="gf-m-stack" distance={10} stagger={0.04}>
+      {profile && (
+        <section className="gf-m-card gf-pref-summary">
+          <div className="gf-card-title-group">
+            <span className="gf-icon-badge" aria-hidden="true"><SlidersIcon size={16} /></span>
+            <div>
+              <h2>Your preferences</h2>
+              <p className="gf-m-subtitle gf-num">{profile.goal} · {profile.level} · {profile.timeBudgetMinutes} min</p>
+            </div>
+          </div>
+        </section>
+      )}
       {planMode === 'home' && (
         <section className="gf-m-section" aria-label="Home setup">
           <h2>Home setup</h2>
@@ -195,7 +211,9 @@ export function MemberPlanTab({
         </section>
       )}
       <section className="gf-m-section" aria-labelledby="gf-budget-title">
-        <h2 id="gf-budget-title">Time</h2>
+        <div className="gf-m-section-head">
+          <h2 id="gf-budget-title" className="gf-section-heading-icon"><ClockIcon size={16} /><span>Time</span></h2>
+        </div>
         <div className="gf-chip-row">
           {BUDGET_PRESETS.map((minutes) => (
             <button
@@ -287,8 +305,14 @@ export function MemberPlanTab({
         ) : (
           <div className="gf-template-tabs" role="group" aria-label="Workout templates">
             {modeTemplates.map((tpl) => {
-              const totalSec = tpl.exercises.reduce((sum, ex) => sum + ex.durationSec, 0);
+              const eligibleExercises = planMode === 'home'
+                ? tpl.exercises.filter((ex) => homeExerciseBlock(ex, setup) === null)
+                : tpl.exercises;
+              const totalSec = eligibleExercises.reduce((sum, ex) => sum + ex.durationSec, 0);
               const selected = activeTemplate?.id === tpl.id;
+              const countLabel = planMode === 'home' && eligibleExercises.length < tpl.exercises.length
+                ? `${eligibleExercises.length} of ${tpl.exercises.length} fit`
+                : `${eligibleExercises.length} exercises`;
               return (
                 <button
                   key={tpl.id}
@@ -303,7 +327,7 @@ export function MemberPlanTab({
                 >
                   <strong>{tpl.name}</strong>
                   <span className="gf-num">
-                    {tpl.exercises.length} exercises · ~{formatDurationSeconds(totalSec)}
+                    {countLabel} · ~{formatDurationSeconds(totalSec)}
                   </span>
                 </button>
               );
@@ -378,7 +402,8 @@ export function MemberPlanTab({
         disabled={aiGeneration?.busy || !activeTemplate || !validBudget || (hasIncompleteActivePlan && !updatingHome) || (!updatingHome && eligibleCount === 0)}
         onClick={() => handleGenerate()}
       >
-          {updatingHome ? 'Update setup' : 'Create plan'}
+        <PlayIcon size={15} />
+        <span>{updatingHome ? 'Update setup' : 'Create plan'}</span>
       </button>
       {onGenerateAiPlan && <section className="gf-m-card">
         <label className="gf-m-prompt-label">
@@ -408,10 +433,12 @@ export function MemberPlanTab({
         </div>
         <button type="button" className="gf-btn gf-btn--secondary gf-btn--full" onClick={() => handleGenerate(true)}
           disabled={!aiGeneration?.enabled || aiGeneration.busy || !activeTemplate || !validBudget || !eligibleCount || hasIncompleteActivePlan || updatingHome || lockedIds.length > 0 || Boolean(currentPlan?.exercises.some((exercise) => exercise.state !== 'completed' && exercise.locked))}>
-          {aiGeneration?.busy ? 'Creating…' : 'Use AI'}
+          <BoltIcon size={15} />
+          <span>{aiGeneration?.busy ? 'Creating…' : 'Use AI'}</span>
         </button>
-        <p className="gf-machine-meta">{aiGeneration?.enabled ? 'Uses your focus and current equipment.' : 'Create plan uses built-in routines.'}</p>
+        <p className="gf-machine-meta">{aiGeneration?.enabled ? 'Uses your focus and live gear.' : 'Built-in routines ready above.'}</p>
       </section>}
+      </StaggerGroup>
     </div>
   );
 }

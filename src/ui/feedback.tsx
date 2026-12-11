@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { CheckIcon } from './icons.js';
+import { CheckIcon, XIcon } from './icons.js';
 
 export interface ToastItem {
   id: number;
@@ -12,10 +12,10 @@ export function useToasts() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const pushToast = useCallback((message: string, tone: ToastItem['tone'] = 'success') => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
-    setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
+    setToasts((prev) => [...prev.slice(-1), { id, message, tone }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 3200);
+    }, 3000);
   }, []);
   const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
@@ -32,7 +32,7 @@ export function ToastStack({ toasts, onDismiss }: { toasts: ToastItem[]; onDismi
           <span className="gf-toast-icon" aria-hidden="true"><CheckIcon size={14} /></span>
           <span>{toast.message}</span>
           <button type="button" className="gf-toast-close" aria-label="Dismiss notification" onClick={() => onDismiss(toast.id)}>
-            ×
+            <XIcon size={14} />
           </button>
         </div>
       ))}
@@ -53,36 +53,62 @@ export function ModalDialog({
   onClose: () => void;
   children: ReactNode;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const pressedOutsideRef = useRef(false);
+  const titleId = useId();
 
-  if (!open) return null;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open) {
+      if (!dialog.open) {
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+      }
+    } else if (dialog.open) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+    }
+  }, [open]);
+
   return (
-    <div className="gf-modal-backdrop" role="presentation" onClick={onClose}>
-      <div
-        className="gf-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="gf-modal-head">
-          <div>
-            <h2>{title}</h2>
-            {subtitle && <p className="gf-card-sub">{subtitle}</p>}
+    <dialog
+      ref={dialogRef}
+      className="gf-modal-dialog"
+      aria-labelledby={titleId}
+      {...({ closedby: 'any' } as Record<string, string>)}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClose={onClose}
+      onPointerDown={(event) => {
+        if (typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        pressedOutsideRef.current = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+      }}
+      onPointerUp={(event) => {
+        if (typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const outside = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+        if (pressedOutsideRef.current && outside) onClose();
+        pressedOutsideRef.current = false;
+      }}
+    >
+      {open && (
+        <div className="gf-modal-content">
+          <div className="gf-modal-head">
+            <div>
+              <h1 id={titleId}>{title}</h1>
+              {subtitle && <p className="gf-card-sub">{subtitle}</p>}
+            </div>
+            <button type="button" className="gf-circle-icon-btn gf-circle-icon-btn--sm" aria-label="Close popup" onClick={onClose}>
+              <XIcon size={16} />
+            </button>
           </div>
-          <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" aria-label="Close popup" onClick={onClose}>
-            Close
-          </button>
+          <div className="gf-modal-body">{children}</div>
         </div>
-        <div className="gf-modal-body">{children}</div>
-      </div>
-    </div>
+      )}
+    </dialog>
   );
 }

@@ -69,6 +69,16 @@ const builtinCatalog: ExerciseLibraryEntry[] = [
     equipmentLabel: 'Bodyweight', cues: ['Keep neck relaxed and ribs stacked over hips.', 'Trace smooth, pain-free circles forward and back.'], source: 'curated' },
 ];
 
+function truncateCleanly(text: string, maxLen: number): string {
+  const clean = text.trim();
+  if (clean.length <= maxLen) return clean;
+  const slice = clean.slice(0, maxLen);
+  const sentenceEnd = Math.max(slice.lastIndexOf('. '), slice.lastIndexOf('! '), slice.lastIndexOf('? '));
+  if (sentenceEnd >= Math.floor(maxLen * 0.5)) return slice.slice(0, sentenceEnd + 1);
+  const wordEnd = slice.lastIndexOf(' ');
+  return `${(wordEnd > 20 ? slice.slice(0, wordEnd) : slice).replace(/[.,;:]+$/, '')}…`;
+}
+
 function stripHtml(text: string): string {
   return text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -116,7 +126,7 @@ export function createExerciseRouter(options: { fetcher?: typeof fetch } = {}) {
           ...entry,
           primaryMuscles: match.primary.length ? match.primary : entry.primaryMuscles,
           secondaryMuscles: match.secondary.length ? match.secondary : entry.secondaryMuscles,
-          cues: match.description ? [match.description.slice(0, 180), ...entry.cues.slice(0, 1)] : entry.cues,
+          cues: match.description ? [truncateCleanly(match.description, 220), ...entry.cues.slice(0, 1)] : entry.cues,
           source: 'wger' as const,
         };
       });

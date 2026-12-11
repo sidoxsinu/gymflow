@@ -73,8 +73,8 @@ export class OwnerSession {
   private restoringCameras = false;
   private nextPublishAt = 0;
   private publishFailures = 0;
-  private producerSessionId = crypto.randomUUID();
-  private sequence = 0;
+  private producerSessionId = OwnerSession.readProducer().id;
+  private sequence = OwnerSession.readProducer().sequence;
   private lastPublishAt = -Infinity;
   private publishedSignature = '';
   private publishRequest: AbortController | null = null;
@@ -110,7 +110,32 @@ export class OwnerSession {
     this.config = { ...this.config, gymName: name.trim() };
     this.notify();
   };
+  private static readProducer(): { id: string; sequence: number } {
+    const key = 'gymflow.owner.producer.v1';
+    try {
+      if (typeof sessionStorage === 'undefined') return { id: crypto.randomUUID(), sequence: 0 };
+      const raw = JSON.parse(sessionStorage.getItem(key) ?? 'null') as { id?: unknown; sequence?: unknown } | null;
+      if (raw && typeof raw.id === 'string' && typeof raw.sequence === 'number' && Number.isInteger(raw.sequence) && raw.sequence >= 0) {
+        return { id: raw.id, sequence: raw.sequence };
+      }
+      const fresh = { id: crypto.randomUUID(), sequence: 0 };
+      sessionStorage.setItem(key, JSON.stringify(fresh));
+      return fresh;
+    } catch {
+      return { id: crypto.randomUUID(), sequence: 0 };
+    }
+  }
+  private persistProducer() {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('gymflow.owner.producer.v1', JSON.stringify({ id: this.producerSessionId, sequence: this.sequence }));
+      }
+    } catch { /* Ignore storage quota errors. */ }
+  }
   private readonly ownerLogout = () => {
+    if (this.authRetry) { clearTimeout(this.authRetry); this.authRetry = null; }
+    this.localRequest?.abort(); this.localRequest = null;
+    this.publishRequest?.abort(); this.publishRequest = null;
     for (const camera of this.cameras.values()) camera.stop();
     this.cameras.clear();
     this.observations.clear();
@@ -120,6 +145,11 @@ export class OwnerSession {
     this.authorized = false;
     this.publishing = false;
     this.token = '';
+    this.publishedSignature = '';
+    this.nextPublishAt = 0;
+    this.producerSessionId = crypto.randomUUID();
+    this.sequence = 0;
+    this.persistProducer();
     this.tick();
     this.notify();
   };
@@ -621,8 +651,12 @@ export class OwnerSession {
     const signature = JSON.stringify(this.machines.map(({ id, status, source, conflict }) => ({ id, status, source, conflict }))) + this.mode;
     if (signature === this.publishedSignature && now - this.lastPublishAt < PUBLISH_INTERVAL_MS) return;
     let body;
-    try { body = analyzerSnapshotSchema.parse({ protocolVersion: 1, producerSessionId: this.producerSessionId,
-      sequence: ++this.sequence, mode: this.mode, machines: this.machines.map((machine) => publicMachineSchema.parse(machine)) }); }
+    try {
+      const nextSeq = ++this.sequence;
+      this.persistProducer();
+      body = analyzerSnapshotSchema.parse({ protocolVersion: 1, producerSessionId: this.producerSessionId,
+        sequence: nextSeq, mode: this.mode, machines: this.machines.map((machine) => publicMachineSchema.parse(machine)) });
+    }
     catch { this.error = 'Equipment metadata failed validation; check names and configuration.'; this.notify(); return; }
     const controller = new AbortController(); this.publishRequest = controller;
     const timeout = setTimeout(() => controller.abort(), 3_000);

@@ -6,10 +6,13 @@ import {
   ChevronLeftIcon,
   DumbbellIcon,
   HomeIcon,
+  LogOutIcon,
   UserIcon,
 } from './icons.js';
 import { BrandWordmark, ConnectionPill, ModeNotice } from './components.js';
 import { ModalDialog, ToastStack, useToasts } from './feedback.js';
+import { AnimatedContent } from './motion.js';
+import { playUiSound } from './sounds.js';
 import { SpotlightTour, useSpotlightTour } from './SpotlightTour.js';
 import type { TourStep } from './SpotlightTour.js';
 import { MemberHomeTab } from './member/MemberHomeTab.js';
@@ -47,7 +50,7 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
   const homeMode = props.plan?.mode === 'home' || (!props.plan && props.preferredMode === 'home');
   const [tab, setTabState] = useState<MemberTab>(props.initialTab ?? 'home');
   const { toasts, pushToast, dismissToast } = useToasts();
-  const tour = useSpotlightTour('gymflow.tour.member.v1', true);
+  const tour = useSpotlightTour('gymflow.tour.member.v1', false);
   const [guideOpen, setGuideOpen] = useState(false);
   function setTab(next: MemberTab) {
     setTabState(next);
@@ -129,6 +132,7 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
             </div>
           )}
 
+          <AnimatedContent key={tab} triggerKey={tab} distance={12} duration={0.28}>
           {tab === 'home' && (
             <MemberHomeTab
               machines={props.machines}
@@ -153,15 +157,15 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
               connection={props.connection}
               nowMs={props.nowMs}
               homeSetup={props.homeSetup}
-              onLogInterval={props.onLogInterval ? (id) => { props.onLogInterval?.(id); pushToast('Interval recorded!'); } : undefined}
-              onLogSet={props.onLogSet ? (id, reps) => { props.onLogSet?.(id, reps); pushToast('Set logged!'); } : undefined}
+              onLogInterval={props.onLogInterval ? (id) => { props.onLogInterval?.(id); playUiSound('rest'); pushToast('Interval recorded!'); } : undefined}
+              onLogSet={props.onLogSet ? (id, reps) => { props.onLogSet?.(id, reps); playUiSound('rest'); pushToast('Set logged!'); } : undefined}
               homeAlternatives={props.homeAlternatives}
               onSubstitute={props.onSubstitute}
               onRankAlternatives={props.onRankAlternatives}
               alternativeAdvice={props.alternativeAdvice}
-              onApplyReroute={(proposalId) => { props.onApplyReroute(proposalId); pushToast('Workout reordered around busy equipment!'); }}
-              onStart={(id) => { props.onStart(id); pushToast('Exercise started', 'info'); }}
-              onComplete={(id) => { props.onComplete(id); pushToast('Exercise completed!'); }}
+              onApplyReroute={(proposalId) => { props.onApplyReroute(proposalId); playUiSound('success'); pushToast('Workout reordered around busy equipment!'); }}
+              onStart={(id) => { props.onStart(id); playUiSound('click'); pushToast('Exercise started', 'info'); }}
+              onComplete={(id) => { props.onComplete(id); playUiSound('success'); pushToast('Exercise completed!'); }}
               onLock={props.onLock}
               onClearPlan={props.onClearPlan}
               onOpenPlan={() => setTab('plan')}
@@ -189,7 +193,6 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
 
           {tab === 'profile' && (
             <section className="gf-m-stack" aria-label="Session details">
-              {props.profileSlot}
               <div className="gf-m-card gf-profile-card">
                 <h2>{props.gymName}</h2>
 
@@ -209,29 +212,47 @@ export function MemberView(props: MemberViewProps & { initialTab?: MemberTab }) 
                     <dd>{props.plan ? props.plan.name : 'None'}</dd>
                   </div>
                 </dl>
-              </div>
 
-              <div className="gf-m-card gf-profile-card">
-                <details><summary>Privacy</summary><p className="gf-m-subtitle">Camera video stays at the gym. Your plan stays on this device.</p></details>
                 <div className="gf-row-actions">
                   <button
                     type="button"
-                    className="gf-btn gf-btn--secondary"
+                    className="gf-btn gf-btn--secondary gf-btn--sm"
                     onClick={() => setTab('home')}
                   >
                     Back
                   </button>
                   <button
                     type="button"
-                    className="gf-btn gf-btn--primary"
+                    className="gf-btn gf-btn--primary gf-btn--sm"
                     onClick={() => setTab('plan')}
                   >
                     Open plan
                   </button>
                 </div>
               </div>
+
+              {props.profileSlot}
+
+              <div className="gf-m-card gf-profile-card">
+                <details><summary>Privacy</summary><p className="gf-m-subtitle">Camera video stays at the gym. Your plan stays on this device.</p></details>
+                {props.profileLinks}
+              </div>
+
+              {props.onLogout && (
+                <div className="gf-m-card gf-session-end-card">
+                  <button
+                    type="button"
+                    className="gf-btn gf-btn--danger-outline gf-btn--full"
+                    onClick={props.onLogout}
+                  >
+                    <LogOutIcon size={16} />
+                    <span>{props.logoutLabel ?? 'Log out'}</span>
+                  </button>
+                </div>
+              )}
             </section>
           )}
+          </AnimatedContent>
         </main>
 
         <nav className="gf-bottom-nav" aria-label="Member navigation">

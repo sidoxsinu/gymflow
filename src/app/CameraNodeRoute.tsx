@@ -6,7 +6,8 @@ import type { PersonDetector } from '../features/detection/detector.js';
 import type { PersonBox } from '../features/occupancy/engine.js';
 import { defaultConfig } from '../features/equipment/config.js';
 import { BrandWordmark, StatusPill } from '../ui/components.js';
-import { CameraIcon, ChevronLeftIcon } from '../ui/icons.js';
+import { AnimatedContent } from '../ui/motion.js';
+import { CameraIcon, ChevronLeftIcon, PlayIcon } from '../ui/icons.js';
 import '../ui/ui.css';
 
 export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: string) => void }) {
@@ -25,8 +26,8 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
   const [running, setRunning] = useState(false);
   const [statusText, setStatusText] = useState(
     pairToken
-      ? 'Ready to stream live station status.'
-      : 'Preview mode (no pairing token). Scan the QR from Owner Console → Cameras to publish live updates.',
+      ? 'Ready to stream station status.'
+      : 'Local preview mode. Pair from Owner → Cameras to publish.',
   );
   const [error, setError] = useState<string | null>(null);
   const [detections, setDetections] = useState(0);
@@ -204,28 +205,30 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
       </header>
 
       <main className="gf-library-main" style={{ maxWidth: 680 }}>
-        <section className="gf-card" aria-labelledby="gf-cam-node-title">
+        <AnimatedContent as="section" className="gf-card" distance={16} duration={0.4}>
           <div className="gf-card-head">
-            <div>
-              <h1 id="gf-cam-node-title" style={{ fontSize: 22 }}>Smartphone / External Camera Node</h1>
-              <p className="gf-card-sub">
-                Works on Android, iOS, tablets, and laptops over HTTPS. Person detection runs locally in your browser; raw video is never uploaded.
-              </p>
+            <div className="gf-card-title-group">
+              <span className="gf-icon-badge" aria-hidden="true"><CameraIcon size={18} /></span>
+              <div>
+                <h1 id="gf-cam-node-title" style={{ fontSize: 21 }}>Camera Node</h1>
+                <p className="gf-card-sub">
+                  Local person detection · video stays on device.
+                </p>
+              </div>
             </div>
-            <CameraIcon size={20} />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginTop: 14 }}>
             <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 500 }}>
-              <span>Monitored station</span>
+              <span>Station</span>
               <select className="gf-input" value={selectedMachineId} onChange={(e) => setSelectedMachineId(e.target.value)}>
                 {machines.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name} ({m.id})</option>
+                  <option key={m.id} value={m.id}>{m.location ? `${m.name} · ${m.location}` : m.name}</option>
                 ))}
               </select>
             </label>
             <label style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 500 }}>
-              <span>Camera lens</span>
+              <span>Lens</span>
               <select className="gf-input" value={facingMode} onChange={(e) => setFacingMode(e.target.value as 'environment' | 'user')}>
                 <option value="environment">Rear camera</option>
                 <option value="user">Front camera</option>
@@ -239,14 +242,23 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
               className="gf-btn gf-btn--primary"
               onClick={() => setRunning((prev) => !prev)}
             >
-              {running ? 'Stop camera node' : 'Start camera node'}
+              <PlayIcon size={15} />
+              <span>{running ? 'Stop camera' : 'Start camera'}</span>
             </button>
             <StatusPill status={machines.find((m) => m.id === selectedMachineId)?.status ?? 'unknown'} />
-            <span className="gf-card-sub">{detections} people detected</span>
+            <span className="gf-inline-tag gf-num">{detections} detected</span>
           </div>
 
           <p role="status" className="gf-card-sub" style={{ marginTop: 10 }}>{statusText}</p>
           {error && <p role="alert" className="gf-error-banner" style={{ marginTop: 10 }}>{error}</p>}
+
+          {!running && (
+            <div className="gf-cam-placeholder" aria-hidden="true">
+              <span className="gf-icon-badge"><CameraIcon size={20} /></span>
+              <strong>Preview off</strong>
+              <span>Tap Start camera to stream locally</span>
+            </div>
+          )}
 
           <div style={{ position: 'relative', marginTop: 12, display: running ? 'block' : 'none' }}>
             <video
@@ -276,7 +288,7 @@ export default function CameraNodeRoute({ onNavigate }: { onNavigate: (path: str
               ))}
             </svg>
           </div>
-        </section>
+        </AnimatedContent>
       </main>
     </div>
   );

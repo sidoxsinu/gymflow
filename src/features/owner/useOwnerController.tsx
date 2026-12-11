@@ -35,7 +35,6 @@ export function useOwnerController(input: { snapshot: Snapshot | null; connectio
         zones={session.config.zones.filter((zone) => zone.cameraId === camera.id)}
         editing={session.selectedCameraId === camera.id} selectedEquipmentId={session.selectedEquipmentId}
         onRequestAddEquipment={() => {
-          session.setupOpen = true;
           session.selectedCameraId = camera.id;
           session.notify();
           window.dispatchEvent(new CustomEvent('gymflow:add-equipment', { detail: camera.id }));

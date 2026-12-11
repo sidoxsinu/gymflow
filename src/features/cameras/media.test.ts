@@ -45,6 +45,15 @@ describe('camera lifecycle without hardware', () => {
     expect(camera.deviceId).toBe('actual-default-device');
     camera.stop();
   });
+  it('does not leave the connect action spinning when browser permission never resolves', async () => {
+    vi.useFakeTimers();
+    const { getUserMedia } = setup();
+    getUserMedia.mockImplementation(() => new Promise<never>(() => undefined));
+    const pending = openCamera('C1', 'Waiting camera', { deviceId: 'synthetic-device' }, () => undefined);
+    const assertion = expect(pending).rejects.toThrow('Camera permission request timed out');
+    await vi.advanceTimersByTimeAsync(12_000);
+    await assertion;
+  });
   it('invalidates evidence on device interruption', async () => {
     const { track } = setup(); const invalidate = vi.fn();
     const camera = await openCamera('C1', 'Synthetic', { deviceId: 'synthetic-device' }, invalidate);

@@ -3,7 +3,7 @@ import type { OwnerNavSection } from '../../shared/views.js';
 import { useOwnerController } from '../features/owner/useOwnerController.js';
 import { OwnerView } from '../ui/OwnerView.js';
 import { useSnapshot } from './useSnapshot.js';
-import { getOwnerSession, useGym } from './gym-client.js';
+import { getOwnerSession, setOwnerPasscode, setOwnerSession, setSavedOwnerGym, useGym } from './gym-client.js';
 import { GymManagement } from './GymManagement.js';
 import { OwnerAdvice } from '../features/owner/OwnerAdvice.js';
 import { OwnerAuth } from './OwnerAuth.js';
@@ -31,7 +31,12 @@ export default function OwnerRoute({
   const connection = useSnapshot();
   const owner = useOwnerController(connection);
   const gym = useGym(true);
-  const [accountReady, setAccountReady] = useState(() => Boolean(getOwnerSession()) || ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname));
+  const isLocalHost = typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+  const signedOutKey = 'gymflow.owner.signed-out.v1';
+  const [accountReady, setAccountReady] = useState(() => {
+    const signedOut = typeof sessionStorage !== 'undefined' && sessionStorage.getItem(signedOutKey) === '1';
+    return Boolean(getOwnerSession()) || (isLocalHost && !signedOut);
+  });
   const [section, setSectionState] = useState<OwnerNavSection>(() => sectionFromPath(pathname));
 
   useEffect(() => {
@@ -44,14 +49,43 @@ export default function OwnerRoute({
     if (onNavigate && window.location.pathname !== target) onNavigate(target);
   }
 
-  if (!accountReady) return <OwnerAuth onAuthenticated={() => { setAccountReady(true); window.location.reload(); }} />;
+  function clearSignedOutFlag() {
+    try { sessionStorage.removeItem(signedOutKey); } catch { /* Ignore storage errors. */ }
+  }
+
+  function handleLogout() {
+    setOwnerSession('');
+    setSavedOwnerGym('', '');
+    setOwnerPasscode('');
+    try {
+      sessionStorage.setItem(signedOutKey, '1');
+      localStorage.removeItem('gymflow.config.v1');
+      localStorage.removeItem('gymflow.local-camera-bindings.v1');
+    } catch { /* Ignore storage errors. */ }
+    gym.setGym(null);
+    window.dispatchEvent(new CustomEvent('gymflow:owner-logout'));
+    setAccountReady(false);
+  }
+
+  if (!accountReady) {
+    return (
+      <OwnerAuth
+        onAuthenticated={() => { clearSignedOutFlag(); setAccountReady(true); window.location.reload(); }}
+        onBack={() => (onNavigate ? onNavigate('/') : (window.location.href = '/'))}
+        onLocalContinue={isLocalHost ? () => { clearSignedOutFlag(); setAccountReady(true); window.location.reload(); } : undefined}
+      />
+    );
+  }
 
   return (
     <OwnerView
       {...owner}
       gymName={gym.gym?.name ?? owner.gymName}
+      workspaceReady={Boolean(gym.gym)}
       activeSection={section}
       onSectionChange={handleSectionChange}
+      onNavigateHome={() => (onNavigate ? onNavigate('/') : (window.location.href = '/'))}
+      onLogout={handleLogout}
       advice={
         <OwnerAdvice
           machines={owner.machines}
@@ -62,16 +96,9 @@ export default function OwnerRoute({
           }}
         />
       }
-      setup={
-        <>
-          <div className="gf-owner-breadcrumb">
-            <a href="/" onClick={(e) => { if (onNavigate) { e.preventDefault(); onNavigate('/'); } }}>GymFlow Home</a>
-            <span> / Owner · {section}</span>
-          </div>
-          {owner.setup}
-        </>
-      }
-      management={<GymManagement gym={gym.gym} onSave={gym.setGym} onAuthorized={() => { /* Owner account is already active. */ }} />}
+      setup={owner.setup}
+      management={<GymManagement view="settings" gym={gym.gym} onSave={gym.setGym} onAuthorized={() => { /* Owner account is already active. */ }} />}
+      membersManagement={<GymManagement view="members" gym={gym.gym} onSave={gym.setGym} onAuthorized={() => { /* Owner account is already active. */ }} />}
       error={owner.error ?? connection.error ?? gym.error}
     />
   );

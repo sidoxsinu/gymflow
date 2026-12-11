@@ -14,6 +14,7 @@ import {
   PlayIcon,
 } from '../icons.js';
 import { ConnectionPill, SemicircleGauge, StatusPill } from '../components.js';
+import { StaggerGroup } from '../motion.js';
 import { elapsedWorkoutSeconds } from './workoutTiming.js';
 import { WorkoutHistory } from './WorkoutHistory.js';
 import { manualSourceLabel } from './equipmentSource.js';
@@ -144,7 +145,8 @@ export function MemberHomeTab({
       </div>
 
       {subTab === 'today' ? (
-        <div role="tabpanel" aria-labelledby="gf-tab-today" className="gf-m-stack">
+        <div role="tabpanel" aria-labelledby="gf-tab-today">
+          <StaggerGroup triggerKey="today" className="gf-m-stack" distance={10} stagger={0.045}>
           <div className="gf-week-strip" aria-label="Current week">
             {weekDays.map((day) => (
               <div
@@ -238,9 +240,11 @@ export function MemberHomeTab({
             )}
           </section>
           )}
+          </StaggerGroup>
         </div>
       ) : (
-        <div role="tabpanel" aria-labelledby="gf-tab-progress" className="gf-m-stack">
+        <div role="tabpanel" aria-labelledby="gf-tab-progress">
+          <StaggerGroup triggerKey="progress" className="gf-m-stack" distance={10} stagger={0.045}>
           <section className="gf-m-card" aria-labelledby="gf-progress-heading">
             <div className="gf-m-card-head">
               <div>
@@ -317,6 +321,7 @@ export function MemberHomeTab({
             )}
           </section>
           <WorkoutHistory history={history} />
+          </StaggerGroup>
         </div>
       )}
     </div>
