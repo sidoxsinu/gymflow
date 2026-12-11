@@ -111,6 +111,7 @@ export function SemicircleGauge({
             stroke="#B4E45A"
             strokeWidth="7"
             strokeLinecap="round"
+            className="gf-gauge-arc"
             strokeDasharray={arcLen}
             strokeDashoffset={dashOffset}
           />
@@ -148,6 +149,7 @@ export function SemicircleGauge({
             stroke="#BCE86D"
             strokeWidth="14"
             strokeLinecap="round"
+            className="gf-gauge-arc"
             strokeDasharray={arcLen}
             strokeDashoffset={dashOffset}
           />

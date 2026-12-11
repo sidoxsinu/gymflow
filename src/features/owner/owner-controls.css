@@ -44,9 +44,26 @@
 .gf-add-equipment-panel { display: grid; gap: 12px; margin-block: 12px; padding: 14px; border: 1px solid #d8e8b7; border-radius: 12px; background: #fff; }
 .gf-add-equipment-panel .gf-setup-heading { align-items: flex-start; }
 .gf-add-equipment-panel h4 { margin: 0 0 4px; font-size: 16px; }
-.gf-equipment-dialog { margin: auto; width: min(460px, calc(100dvw - 32px)); max-width: 100%; padding: 20px; border: 1px solid var(--border, #e7e7e7); border-radius: 20px; background: var(--surface, #fff); color: var(--text, #232323); box-shadow: 0 20px 44px rgba(0,0,0,.18); }
+.gf-equipment-dialog { margin: auto; width: min(460px, calc(100dvw - 32px)); max-width: 100%; padding: 20px; border: 1px solid var(--border, #e7e7e7); border-radius: 20px; background: var(--surface, #fff); color: var(--text, #232323); box-shadow: 0 20px 44px rgba(0,0,0,.18); opacity: 0; transition-property: opacity, transform, display, overlay; transition-duration: 0.24s; transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1); transition-behavior: allow-discrete; }
+@media (prefers-reduced-motion: no-preference) {
+  .gf-equipment-dialog { transform: translateY(8px) scale(0.96); }
+}
+.gf-equipment-dialog[open] { opacity: 1; transform: none; }
+@starting-style {
+  .gf-equipment-dialog[open] { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .gf-equipment-dialog[open] { transform: translateY(8px) scale(0.96); }
+  }
+}
 .gf-equipment-dialog:modal { overscroll-behavior: contain; }
-.gf-equipment-dialog::backdrop { background: rgba(20, 25, 21, 0.42); overflow: hidden; overscroll-behavior: contain; }
+.gf-equipment-dialog::backdrop { background: rgba(20, 25, 21, 0); overflow: hidden; overscroll-behavior: contain; transition-property: background-color, display, overlay; transition-duration: 0.24s; transition-timing-function: ease-out; transition-behavior: allow-discrete; }
+.gf-equipment-dialog[open]::backdrop { background: rgba(20, 25, 21, 0.42); }
+@starting-style {
+  .gf-equipment-dialog[open]::backdrop { background: rgba(20, 25, 21, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gf-equipment-dialog, .gf-equipment-dialog::backdrop { transition-duration: 0.1s; }
+}
 .gf-equipment-dialog__form { display: grid; gap: 12px; }
 .gf-equipment-dialog__form h1 { margin: 0 0 4px; font-size: 20px; font-weight: 600; line-height: 1.2; }
 .gf-equipment-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 4px; }

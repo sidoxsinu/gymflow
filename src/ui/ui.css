@@ -2716,10 +2716,52 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .gf-btn,
+  .gf-pill-tab,
+  .gf-seg-tab,
+  .gf-mode-pill,
+  .gf-choice-chip,
+  .gf-bottom-nav-btn,
+  .gf-sidebar-btn {
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease;
+  }
+
+  .gf-btn:active:not(:disabled),
+  .gf-pill-tab:active:not(:disabled),
+  .gf-seg-tab:active:not(:disabled),
+  .gf-choice-chip:active:not(:disabled),
+  .gf-bottom-nav-btn:active:not(:disabled),
+  .gf-sidebar-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .gf-owner .gf-card,
+  .gf-kpi-card,
+  .gf-m-card,
+  .gf-landing-card,
+  .gf-exercise-card {
+    transition: border-color 180ms ease, box-shadow 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .gf-kpi-card:hover,
+  .gf-landing-card:hover,
+  .gf-library-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(24, 28, 22, 0.06);
+  }
+
+  .gf-gauge-arc,
+  .gf-ring-svg circle:nth-child(2) {
+    transition: stroke-dashoffset 550ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gf-btn,
   .gf-sidebar-btn,
-  .gf-chevron {
+  .gf-chevron,
+  .gf-gauge-arc {
     transition: none;
   }
 }

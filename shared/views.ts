@@ -12,21 +12,26 @@ export interface CameraViewModel {
 export type OwnerNavSection = 'dashboard' | 'cameras' | 'equipment' | 'analytics' | 'members' | 'settings';
 export interface OwnerViewProps {
   advice?: ReactNode;
+  /** Camera, equipment, analytics and member sections unlock after a gym exists. */
+  workspaceReady?: boolean;
   activeSection?: OwnerNavSection;
   onSectionChange?: (section: OwnerNavSection) => void;
   gymName: string; mode: Snapshot['mode']; connection: ConnectionState;
   machines: PublicMachine[]; cameras: CameraViewModel[];
   utilization: ObservedUtilization[]; events: EquipmentEvent[];
-  setup: ReactNode; management?: ReactNode; memberInvite?: ReactNode; error: string | null;
+  setup: ReactNode; management?: ReactNode; membersManagement?: ReactNode; memberInvite?: ReactNode; error: string | null;
   onAddCamera: () => void; onRemoveCamera: (cameraId: string) => void;
   onEditZones: (cameraId: string) => void; onSelectEquipment: (equipmentId: string) => void;
   onManualReport: (equipmentId: string, status: Exclude<MachineStatus, 'unknown'>) => void;
   onReset: () => void;
+  onLogout?: () => void;
+  onNavigateHome?: () => void;
 }
 export interface MemberViewProps {
   onRankAlternatives?: () => void;
   alternativeAdvice?: { busy: boolean; message: string | null; ids: string[] };
-  profile?: FitnessProfile; profileSlot?: ReactNode; preferredMode?: 'gym' | 'home';
+  profile?: FitnessProfile; profileSlot?: ReactNode; profileLinks?: ReactNode; preferredMode?: 'gym' | 'home';
+  onLogout?: () => void; logoutLabel?: string;
   history?: WorkoutPlan[];
   onLogSet?: (exerciseId: string, reps: number) => void;
   onLogInterval?: (exerciseId: string) => void;

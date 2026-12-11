@@ -3,7 +3,8 @@ import { fallbackExerciseCatalog } from '../features/workout/exerciseCatalog.js'
 import type { ExerciseGuideItem } from '../features/workout/exerciseCatalog.js';
 import { BrandWordmark } from '../ui/components.js';
 import { ModalDialog } from '../ui/feedback.js';
-import { ChevronLeftIcon, EquipmentGlyph } from '../ui/icons.js';
+import { AnimatedContent, StaggerGroup } from '../ui/motion.js';
+import { BookIcon, ChevronLeftIcon, DumbbellIcon, EquipmentGlyph, SearchIcon } from '../ui/icons.js';
 import '../ui/ui.css';
 
 export default function ExerciseLibraryRoute({ onNavigate }: { onNavigate: (path: string) => void }) {
@@ -50,28 +51,32 @@ export default function ExerciseLibraryRoute({ onNavigate }: { onNavigate: (path
         </div>
         <nav className="gf-subpage-nav" aria-label="Library navigation">
           <button type="button" className="gf-btn gf-btn--primary gf-btn--sm" onClick={() => onNavigate('/plan')}>
-            Build a Plan
+            <DumbbellIcon size={15} />
+            <span>Build Plan</span>
           </button>
         </nav>
       </header>
 
       <main className="gf-library-main">
-        <div className="gf-card gf-library-toolbar">
+        <AnimatedContent className="gf-card gf-library-toolbar" distance={14} duration={0.36}>
           <div>
             <h1>Exercise Library</h1>
-            <p className="gf-card-sub">
-              {loading ? 'Loading wger & curated movements…' : `${filtered.length} of ${exercises.length} verified movements with target muscles and form cues.`}
+            <p className="gf-card-sub gf-num">
+              {loading ? 'Loading library…' : `${filtered.length} of ${exercises.length} movements`}
             </p>
           </div>
           <div className="gf-library-filters">
-            <input
-              type="search"
-              className="gf-input"
-              aria-label="Search exercises"
-              placeholder="Search exercises, muscles, or equipment…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+            <div className="gf-search-field">
+              <SearchIcon size={16} className="gf-search-field-icon" />
+              <input
+                type="search"
+                className="gf-input gf-input--with-icon"
+                aria-label="Search exercises"
+                placeholder="Search movement, muscle, or gear…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
             <div className="gf-filter-pills" role="group" aria-label="Filter by muscle">
               {muscles.map((muscle) => (
                 <button
@@ -85,7 +90,7 @@ export default function ExerciseLibraryRoute({ onNavigate }: { onNavigate: (path
               ))}
             </div>
           </div>
-        </div>
+        </AnimatedContent>
 
         {filtered.length === 0 ? (
           <div className="gf-card gf-empty-box">
@@ -96,9 +101,9 @@ export default function ExerciseLibraryRoute({ onNavigate }: { onNavigate: (path
             </button>
           </div>
         ) : (
-          <div className="gf-library-grid">
+          <StaggerGroup triggerKey={`${muscleFilter}-${normalizedQuery}`} className="gf-library-grid" distance={12} stagger={0.03}>
             {filtered.map((item) => (
-              <article key={item.key} className={`gf-card gf-library-card ${selected?.key === item.key ? 'is-selected' : ''}`}>
+              <article key={item.key} className={`gf-card gf-library-card gf-interactive-card ${selected?.key === item.key ? 'is-selected' : ''}`}>
                 <div className="gf-library-card-head">
                   <span className="gf-icon-badge" aria-hidden="true">
                     <EquipmentGlyph name={item.name} size={18} />
@@ -106,17 +111,18 @@ export default function ExerciseLibraryRoute({ onNavigate }: { onNavigate: (path
                   <span className="gf-inline-tag">{item.source === 'wger' ? 'wger.de' : 'Curated'}</span>
                 </div>
                 <h2>{item.name}</h2>
-                <p className="gf-card-sub">
+                <p className="gf-card-sub gf-library-card-meta">
                   {item.primaryMuscles.join(', ')}
                   {item.secondaryMuscles.length ? ` · ${item.secondaryMuscles.join(', ')}` : ''}
                   {item.equipmentLabel ? ` · ${item.equipmentLabel}` : ''}
                 </p>
-                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setSelected(item)}>
-                  View form cues
+                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm gf-library-card-cta" onClick={() => setSelected(item)}>
+                  <BookIcon size={15} />
+                  <span>Form cues</span>
                 </button>
               </article>
             ))}
-          </div>
+          </StaggerGroup>
         )}
       </main>
       <ModalDialog

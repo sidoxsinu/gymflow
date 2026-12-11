@@ -2,16 +2,23 @@ import { useEffect, useState } from 'react';
 import type { OwnerNavSection, OwnerViewProps } from '../../shared/views.js';
 import { computeOwnerSummary, formatHeaderDate } from './format.js';
 import {
+  BookIcon,
   CalendarIcon,
   CameraIcon,
   ChartIcon,
+  CompassIcon,
+  CopyIcon,
   DashboardIcon,
   DumbbellIcon,
+  LogOutIcon,
   MapPinIcon,
   PlusIcon,
+  QrCodeIcon,
   RefreshIcon,
   SettingsIcon,
+  UsersIcon,
 } from './icons.js';
+import { AnimatedContent, CountUp } from './motion.js';
 import {
   BrandWordmark,
   ConnectionPill,
@@ -62,13 +69,16 @@ const OWNER_TOUR_STEPS: TourStep[] = [
 /** Presentational owner console matching approved desktop design & frozen OwnerViewProps. */
 export function OwnerView(props: OwnerViewProps) {
   const [internalSection, setInternalSection] = useState<OwnerNavSection>('dashboard');
-  const section = props.activeSection ?? internalSection;
+  const workspaceReady = props.workspaceReady !== false;
+  const requestedSection = props.activeSection ?? internalSection;
+  const section = !workspaceReady && requestedSection !== 'settings' ? 'dashboard' : requestedSection;
   const setSection = (next: OwnerNavSection) => {
+    if (!workspaceReady && next !== 'dashboard' && next !== 'settings') return;
     setInternalSection(next);
     props.onSectionChange?.(next);
   };
   const { toasts, pushToast, dismissToast } = useToasts();
-  const tour = useSpotlightTour('gymflow.tour.owner.v1', true);
+  const tour = useSpotlightTour('gymflow.tour.owner.v1', false);
   const [qrOpen, setQrOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [qrUrl, setQrUrl] = useState('');
@@ -103,13 +113,14 @@ export function OwnerView(props: OwnerViewProps) {
     events: props.events,
   });
 
-  const navItems: { id: OwnerNavSection; label: string; icon: typeof DashboardIcon }[] = [
+  const allNavItems: { id: OwnerNavSection; label: string; icon: typeof DashboardIcon }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: DashboardIcon },
     { id: 'cameras', label: 'Cameras', icon: CameraIcon },
     { id: 'equipment', label: 'Equipment', icon: DumbbellIcon },
     { id: 'analytics', label: 'Analytics', icon: ChartIcon },
-    { id: 'members', label: 'Members', icon: DashboardIcon },
+    { id: 'members', label: 'Members', icon: UsersIcon },
   ];
+  const navItems = workspaceReady ? allNavItems : allNavItems.filter((item) => item.id === 'dashboard');
 
   const todayLabel = formatHeaderDate(Date.now());
   const utilRatio =
@@ -119,10 +130,6 @@ export function OwnerView(props: OwnerViewProps) {
   const openSetup = () => { setSection('cameras'); props.onAddCamera(); };
   const editZones = (id: string) => { setSection('cameras'); props.onEditZones(id); };
   const selectEquipment = (id: string) => { setSection('cameras'); props.onSelectEquipment(id); };
-  const jumpToSetupCard = (targetId: string) => {
-    setSection('settings');
-    requestAnimationFrame(() => document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  };
 
   return (
     <div className="gf-owner">
@@ -164,6 +171,16 @@ export function OwnerView(props: OwnerViewProps) {
             <SettingsIcon size={18} />
             <span>Settings</span>
           </button>
+          {props.onLogout && (
+            <button
+              type="button"
+              className="gf-sidebar-btn gf-sidebar-btn--danger"
+              onClick={props.onLogout}
+            >
+              <LogOutIcon size={18} />
+              <span>Log out</span>
+            </button>
+          )}
         </div>
       </aside>
 
@@ -182,41 +199,48 @@ export function OwnerView(props: OwnerViewProps) {
           </div>
 
           <div className="gf-owner-actions">
-            <button type="button" className="gf-btn gf-btn--secondary" onClick={tour.start}>
-              Tour
+            <button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={tour.start}>
+              <CompassIcon size={15} />
+              <span>Tour</span>
             </button>
-            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setGuideOpen(true)}>
-              Guide
+            <button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={() => setGuideOpen(true)}>
+              <BookIcon size={15} />
+              <span>Guide</span>
             </button>
-            <button type="button" data-tour="owner-share-qr" className="gf-btn gf-btn--secondary" onClick={() => setQrOpen(true)}>
-              Share QR
-            </button>
-            <button
-              type="button"
-              data-tour="owner-add-camera"
-              className="gf-btn gf-btn--primary"
-              onClick={openSetup}
-            >
-              <PlusIcon size={16} />
-              <span>Add Camera</span>
-            </button>
-            <button
-              type="button"
-              className="gf-btn gf-btn--secondary"
-              onClick={() => setConfirmReset(true)}
-            >
-              <RefreshIcon size={16} />
-              <span>Reset</span>
-            </button>
-            {confirmReset && <div role="group" aria-label="Confirm demo reset" className="gf-card-actions">
-              <span role="status">Reset this workspace?</span>
-              <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setConfirmReset(false); props.onReset(); pushToast('Workspace reset', 'info'); }}>Confirm reset</button>
-              <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setConfirmReset(false)}>Cancel</button>
-            </div>}
+            {workspaceReady && <>
+              <button type="button" data-tour="owner-share-qr" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={() => setQrOpen(true)}>
+                <QrCodeIcon size={15} />
+                <span>Share QR</span>
+              </button>
+              <button
+                type="button"
+                data-tour="owner-add-camera"
+                className="gf-btn gf-btn--primary gf-btn--compact"
+                onClick={openSetup}
+              >
+                <PlusIcon size={15} />
+                <span>Add Camera</span>
+              </button>
+              <button
+                type="button"
+                className="gf-btn gf-btn--secondary gf-btn--compact"
+                onClick={() => setConfirmReset(true)}
+              >
+                <RefreshIcon size={15} />
+                <span>Reset</span>
+              </button>
+            </>}
           </div>
         </header>
 
         <main id="gf-owner-main" className="gf-owner-main" tabIndex={-1}>
+          {props.onNavigateHome && (
+            <nav className="gf-owner-breadcrumb" aria-label="Breadcrumb">
+              <a href="/" onClick={(e) => { e.preventDefault(); props.onNavigateHome?.(); }}>GymFlow Home</a>
+              <span>/</span>
+              <span>Owner · {section}</span>
+            </nav>
+          )}
           <div className="gf-page-title-row">
             <h1 className="gf-owner-title">
               {section === 'dashboard'
@@ -242,7 +266,7 @@ export function OwnerView(props: OwnerViewProps) {
             )}
           </div>
 
-          <ModeNotice mode={props.mode} />
+          {workspaceReady && <ModeNotice mode={props.mode} />}
 
           {props.error && (
             <div className="gf-error-banner" role="alert">
@@ -250,6 +274,19 @@ export function OwnerView(props: OwnerViewProps) {
             </div>
           )}
 
+          <div className="gf-owner-stack">
+          {!workspaceReady ? (
+            <AnimatedContent className="gf-card gf-first-run-card" distance={10} duration={0.3}>
+              <div className="gf-card-head">
+                <div>
+                  <span className="gf-eyebrow">START HERE</span>
+                  <h2>Create your gym</h2>
+                  <p className="gf-card-sub">Add your gym name. Cameras, stations and member QR unlock next.</p>
+                </div>
+              </div>
+              {props.management}
+            </AnimatedContent>
+          ) : <>
           {section === 'dashboard' && (
               <section className="gf-kpi-strip" aria-label="Gym summary">
                 <article className="gf-kpi-card">
@@ -259,10 +296,13 @@ export function OwnerView(props: OwnerViewProps) {
                   <div className="gf-kpi-content">
                         <span className="gf-kpi-label">Equipment</span>
                     <div className="gf-kpi-value-row">
-                      <strong className="gf-kpi-value gf-num">{summary.totalMachines}</strong>
+                      <strong className="gf-kpi-value gf-num"><CountUp value={summary.totalMachines} /></strong>
                       <span className="gf-kpi-breakdown gf-num">
-                        {summary.availableCount} available · {summary.occupiedCount} occupied ·{' '}
-                        {summary.unknownCount} unknown
+                        <span>{summary.availableCount} free</span>
+                        <span>·</span>
+                        <span>{summary.occupiedCount} busy</span>
+                        <span>·</span>
+                        <span>{summary.unknownCount} unknown</span>
                       </span>
                     </div>
                   </div>
@@ -276,9 +316,7 @@ export function OwnerView(props: OwnerViewProps) {
                         <span className="gf-kpi-label">Utilization</span>
                     <div className="gf-kpi-value-row">
                       <strong className="gf-kpi-value gf-num">
-                        {summary.overallUtilizationPct !== null
-                          ? `${summary.overallUtilizationPct}%`
-                          : '—'}
+                        <CountUp value={summary.overallUtilizationPct} suffix="%" />
                       </strong>
                       <SemicircleGauge
                         size="mini"
@@ -301,9 +339,7 @@ export function OwnerView(props: OwnerViewProps) {
                         <span className="gf-kpi-label">Coverage</span>
                     <div className="gf-kpi-value-row">
                       <strong className="gf-kpi-value gf-num">
-                        {summary.overallCoveragePct !== null
-                          ? `${summary.overallCoveragePct}%`
-                          : '—'}
+                        <CountUp value={summary.overallCoveragePct} suffix="%" />
                       </strong>
                       <span className="gf-kpi-breakdown gf-num">
                         {summary.totalKnownSeconds > 0
@@ -322,7 +358,7 @@ export function OwnerView(props: OwnerViewProps) {
                         <span className="gf-kpi-label">Cameras</span>
                     <div className="gf-kpi-value-row">
                       <strong className="gf-kpi-value gf-num">
-                        {summary.onlineCameraCount} / {summary.totalCameraCount}
+                        <CountUp value={summary.onlineCameraCount} /> / {summary.totalCameraCount}
                       </strong>
                       <span className="gf-kpi-breakdown gf-num">
                         {props.events.length} updates
@@ -331,27 +367,6 @@ export function OwnerView(props: OwnerViewProps) {
                   </div>
                 </article>
               </section>
-          )}
-
-          {section === 'dashboard' && props.cameras.length === 0 && (
-            <section className="gf-card gf-onboarding-strip" aria-label="Quick setup checklist">
-              <div className="gf-card-head">
-                <div>
-                  <h2>Set up your gym</h2>
-                </div>
-              </div>
-              <div className="gf-onboarding-steps">
-                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => jumpToSetupCard('gf-gym-management')}>
-                  1. {props.gymName ? 'Gym' : 'Create gym'}
-                </button>
-                <button type="button" className="gf-btn gf-btn--primary gf-btn--sm" onClick={openSetup}>
-                  2. Camera + equipment
-                </button>
-                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setSection('members')}>
-                  3. Invite members
-                </button>
-              </div>
-            </section>
           )}
 
               {(section === 'dashboard' || section === 'cameras' || props.cameras.length > 0) && (
@@ -406,46 +421,50 @@ export function OwnerView(props: OwnerViewProps) {
             </div>
           )}
 
-          {section === 'equipment' && (
-            <div className="gf-owner-stack">
-              <EquipmentStatusCard
-                machines={props.machines}
-                utilization={props.utilization}
-                expandedAll
-                onSelectEquipment={selectEquipment}
-                onManualReport={props.onManualReport}
-              />
-              <AlertsCard
-                summary={summary}
-                onAddCamera={openSetup}
-                onEditZones={editZones}
-                onSelectEquipment={selectEquipment}
-              />
-            </div>
-          )}
+          {section !== 'dashboard' && section !== 'cameras' && (
+            <AnimatedContent triggerKey={section} distance={8} duration={0.22}>
+              {section === 'equipment' && (
+                <div className="gf-owner-stack">
+                  <EquipmentStatusCard
+                    machines={props.machines}
+                    utilization={props.utilization}
+                    expandedAll
+                    onSelectEquipment={selectEquipment}
+                    onManualReport={props.onManualReport}
+                  />
+                  <AlertsCard
+                    summary={summary}
+                    onAddCamera={openSetup}
+                    onEditZones={editZones}
+                    onSelectEquipment={selectEquipment}
+                  />
+                </div>
+              )}
 
-          {section === 'analytics' && (
-            <div className="gf-owner-stack">
-              <AlertsCard summary={summary} onAddCamera={openSetup} onEditZones={editZones} onSelectEquipment={selectEquipment} />
-              <AnalyticsCard
-                machines={props.machines}
-                utilization={props.utilization}
-                summary={summary}
-                events={props.events}
-              />
-              <EventsCard
-                events={props.events}
-                machines={props.machines}
-                limit={50}
-              />
-            </div>
-          )}
+              {section === 'analytics' && (
+                <div className="gf-owner-stack">
+                  <AlertsCard summary={summary} onAddCamera={openSetup} onEditZones={editZones} onSelectEquipment={selectEquipment} />
+                  <AnalyticsCard
+                    machines={props.machines}
+                    utilization={props.utilization}
+                    summary={summary}
+                    events={props.events}
+                  />
+                  <EventsCard
+                    events={props.events}
+                    machines={props.machines}
+                    limit={50}
+                  />
+                </div>
+              )}
 
-          {section === 'members' && (
-            <div className="gf-owner-stack">
-              {props.management ?? <div className="gf-card"><p>Member management is not available until an owner workspace is connected.</p></div>}
-              {props.memberInvite}
-            </div>
+              {section === 'members' && (
+                <div className="gf-owner-stack">
+                  {props.memberInvite}
+                  {props.membersManagement ?? props.management ?? <div className="gf-card"><p>Member management is not available until an owner workspace is connected.</p></div>}
+                </div>
+              )}
+            </AnimatedContent>
           )}
 
           {(section === 'dashboard' || section === 'analytics') && props.advice}
@@ -459,6 +478,26 @@ export function OwnerView(props: OwnerViewProps) {
               {props.setup}
             </section>
           )}
+          {section === 'settings' && props.onLogout && (
+            <section className="gf-card gf-session-end-card" aria-label="Account session">
+              <div className="gf-card-head">
+                <div>
+                  <h2>Account &amp; session</h2>
+                  <p className="gf-card-sub">Sign out of this owner console and stop active local camera streams.</p>
+                </div>
+                <button
+                  type="button"
+                  className="gf-btn gf-btn--danger-outline"
+                  onClick={props.onLogout}
+                >
+                  <LogOutIcon size={16} />
+                  <span>Log out</span>
+                </button>
+              </div>
+            </section>
+          )}
+          </>}
+          </div>
         </main>
       </div>
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
@@ -475,7 +514,10 @@ export function OwnerView(props: OwnerViewProps) {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className="gf-btn gf-btn--primary" onClick={() => {
                 void navigator.clipboard.writeText(qrUrl).then(() => pushToast('Member join link copied!')).catch(() => pushToast('Copy the link above', 'info'));
-              }}>Copy join link</button>
+              }}>
+                <CopyIcon size={15} />
+                <span>Copy join link</span>
+              </button>
               <button type="button" className="gf-btn gf-btn--secondary" onClick={() => { setQrOpen(false); setSection('members'); }}>
                 Manage members
               </button>
@@ -493,6 +535,30 @@ export function OwnerView(props: OwnerViewProps) {
           <div className="gf-tour-item"><span className="gf-tour-num">1</span><div><strong>Create gym &amp; equipment</strong><p>Add machines manually or upload a gym photo for AI recognition.</p></div></div>
           <div className="gf-tour-item"><span className="gf-tour-num">2</span><div><strong>Connect any camera</strong><p>Use a webcam, USB camera, recorded video, or pair a phone over HTTPS—video never leaves your device.</p></div></div>
           <div className="gf-tour-item"><span className="gf-tour-num">3</span><div><strong>Share your QR code</strong><p>Members scan once to get live occupancy and one-tap workout rerouting.</p></div></div>
+        </div>
+      </ModalDialog>
+      <ModalDialog
+        open={confirmReset}
+        title="Reset workspace?"
+        subtitle="Clears cameras, mapped zones, and session metrics on this device."
+        onClose={() => setConfirmReset(false)}
+      >
+        <div className="gf-row-actions" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setConfirmReset(false)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="gf-btn gf-btn--danger-outline"
+            onClick={() => {
+              setConfirmReset(false);
+              props.onReset();
+              pushToast('Workspace reset', 'info');
+            }}
+          >
+            <RefreshIcon size={15} />
+            <span>Confirm reset</span>
+          </button>
         </div>
       </ModalDialog>
       <SpotlightTour open={tour.open} steps={OWNER_TOUR_STEPS} onClose={tour.finish} />

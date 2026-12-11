@@ -6,10 +6,11 @@ import type { Mode } from '../../../shared/api.js';
 import type { OwnerSession } from './session.js';
 import { LocalRecorder } from './LocalRecorder.js';
 import { EquipmentAssist } from './EquipmentAssist.js';
+import { CameraIcon, CheckIcon, EquipmentGlyph, LayersIcon, SlidersIcon, SmartphoneIcon, XIcon } from '../../ui/icons.js';
+import { playUiSound } from '../../ui/sounds.js';
 
 function fields(event: FormEvent<HTMLFormElement>) { event.preventDefault(); return new FormData(event.currentTarget); }
 export function OwnerSetup({ session }: { session: OwnerSession }) {
-  const [token, setToken] = useState('');
   const [slot, setSlot] = useState('');
   const [device, setDevice] = useState('');
   const [name, setName] = useState('');
@@ -62,6 +63,9 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
       else dialog.removeAttribute('open');
     }
   }, [showAddEquipment]);
+  useEffect(() => {
+    if (session.error?.toLowerCase().includes('timed out')) playUiSound('warning');
+  }, [session.error]);
   function submitAddEquipment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (equipmentChoice === 'new') {
@@ -108,35 +112,57 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
   const zonesReady = session.config.zones.length > 0;
   const inviteReady = session.memberUrls.length > 0 && session.config.gymName !== 'Your gym';
   const openSection = (detail: 'cameras' | 'members') => window.dispatchEvent(new CustomEvent('gymflow:owner-section', { detail }));
+  const setupActive = session.cameras.size > 0 && session.publishing;
+  const setupReady = session.publishing;
   return <div className="gf-owner-setup">
     <section className="gf-guided-setup" aria-labelledby="gf-guided-setup-title">
-      <div className="gf-setup-heading"><div><h2 id="gf-guided-setup-title">Set up your gym</h2></div><span className="gf-setup-status" role="status">{session.cameras.size > 0 && session.publishing ? 'Monitoring' : session.publishing ? 'Ready' : 'Not started'}</span></div>
-      <div className="gf-guided-steps">
-        <button type="button" className={`gf-guided-step ${cameraSetupReady ? 'is-done' : 'is-current'}`} onClick={() => { session.setupOpen = true; session.notify(); if (session.cameras.size === 0) void session.startLiveCamera(); }}><span className="gf-guided-number">{cameraSetupReady ? '✓' : '1'}</span><span><strong>Add camera</strong><small>{cameraSetupReady ? `${session.config.cameras.length} view${session.config.cameras.length === 1 ? '' : 's'} · ${session.config.equipment.length} station${session.config.equipment.length === 1 ? '' : 's'}` : 'Device, CCTV, or another device'}</small></span></button>
-        <button type="button" className={`gf-guided-step ${zonesReady ? 'is-done' : 'is-current'}`} onClick={() => { session.setupOpen = true; if (session.config.cameras[0]) session.selectedCameraId = session.config.cameras[0].id; session.notify(); openSection('cameras'); }}><span className="gf-guided-number">{zonesReady ? '✓' : '2'}</span><span><strong>Map zones</strong><small>{zonesReady ? `${session.config.zones.length} ready` : 'Draw over each station'}</small></span></button>
-        <button type="button" className={`gf-guided-step ${inviteReady ? 'is-done' : 'is-current'}`} onClick={() => { openSection('members'); }}><span className="gf-guided-number">{inviteReady ? '✓' : '3'}</span><span><strong>Invite members</strong><small>{inviteReady ? 'QR ready' : 'Share your QR'}</small></span></button>
+      <div className="gf-setup-heading">
+        <div><h2 id="gf-guided-setup-title">Set up your gym</h2></div>
+        <div className="gf-row-actions">
+          <span className={`gf-setup-status ${setupActive || setupReady ? 'is-ready' : ''}`} role="status">{setupActive ? 'Monitoring' : setupReady ? 'Ready' : 'Not started'}</span>
+          <button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={() => { session.setupOpen = !session.setupOpen; session.notify(); }}>
+            <SlidersIcon size={14} />
+            <span>{session.setupOpen ? 'Close setup' : 'Open setup'}</span>
+          </button>
+        </div>
       </div>
-      <div className="gf-guided-actions"><button type="button" className="gf-btn gf-btn--primary" onClick={() => { session.setupOpen = !session.setupOpen; session.notify(); }}>{session.setupOpen ? 'Close setup' : 'Open setup'}</button></div>
+      <div className="gf-guided-steps">
+        <button type="button" className={`gf-guided-step ${cameraSetupReady ? 'is-done' : 'is-current'}`} onClick={() => { session.setupOpen = true; session.notify(); if (session.cameras.size === 0) void session.startLiveCamera(); }}><span className="gf-guided-number">{cameraSetupReady ? <CheckIcon size={13} /> : '1'}</span><span><strong>Add camera</strong><small>{cameraSetupReady ? `${session.config.cameras.length} view${session.config.cameras.length === 1 ? '' : 's'} · ${session.config.equipment.length} station${session.config.equipment.length === 1 ? '' : 's'}` : 'Webcam, CCTV, or phone'}</small></span></button>
+        <button type="button" className={`gf-guided-step ${zonesReady ? 'is-done' : 'is-current'}`} onClick={() => { session.setupOpen = true; if (session.config.cameras[0]) session.selectedCameraId = session.config.cameras[0].id; session.notify(); openSection('cameras'); }}><span className="gf-guided-number">{zonesReady ? <CheckIcon size={13} /> : '2'}</span><span><strong>Map zones</strong><small>{zonesReady ? `${session.config.zones.length} ready` : 'Draw over each station'}</small></span></button>
+        <button type="button" className={`gf-guided-step ${inviteReady ? 'is-done' : 'is-current'}`} onClick={() => { openSection('members'); }}><span className="gf-guided-number">{inviteReady ? <CheckIcon size={13} /> : '3'}</span><span><strong>Invite members</strong><small>{inviteReady ? 'QR ready' : 'Share member QR'}</small></span></button>
+      </div>
     </section>
     {session.authRequired && !session.authorized && <p role="alert">Sign in to continue. <button type="button" onClick={() => window.location.reload()}>Sign in</button></p>}
     {session.setupOpen && <>
       {(session.error || localError || session.storageWarning) && <p role="alert">{localError ?? session.error ?? session.storageWarning}</p>}
       <section className="gf-simple-camera-setup" aria-labelledby="gf-simple-camera-title">
-        <div className="gf-setup-heading"><div><h3 id="gf-simple-camera-title">Add a camera</h3><p className="gf-card-sub">Choose one simple way to bring in a view.</p></div><span className="gf-setup-status">{session.cameras.size > 0 ? 'Connected' : 'Not connected'}</span></div>
+        <div className="gf-setup-heading"><div><h3 id="gf-simple-camera-title">Add a camera</h3><p className="gf-card-sub">Video stays local on this device.</p></div><span className={`gf-setup-status ${session.cameras.size > 0 ? 'is-ready' : ''}`}>{session.cameras.size > 0 ? 'Connected' : 'Not connected'}</span></div>
         <div className="gf-camera-choice-grid" aria-label="Camera choices">
           <article className="gf-camera-choice">
-            <div><strong>Device camera</strong><p>Use this computer’s built-in or USB camera.</p></div>
+            <div className="gf-camera-choice-head">
+              <span className="gf-icon-badge" aria-hidden="true"><CameraIcon size={16} /></span>
+              <div><strong>Device camera</strong><p>Built-in or USB camera.</p></div>
+            </div>
             {session.cameras.size === 0
               ? <button type="button" className="gf-btn gf-btn--primary" disabled={session.busy} onClick={() => { void session.startLiveCamera(); }}>{session.busy ? 'Connecting…' : 'Connect camera'}</button>
-              : <span className="gf-setup-status">Connected</span>}
+              : <span className="gf-setup-status is-ready">Connected</span>}
           </article>
           <article className="gf-camera-choice">
-            <div><strong>CCTV camera</strong><p>Use a camera stream already installed at the gym.</p></div>
-            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setShowCctvInfo((value) => !value)}>{showCctvInfo ? 'Hide requirements' : 'Required info'}</button>
-            {showCctvInfo && <div className="gf-camera-choice__details" role="note"><strong>Before you add it</strong><ul><li>Camera name</li><li>Secure HTTPS or HLS stream link</li><li>RTSP / ONVIF needs a local bridge first</li></ul><p className="gf-hint">GymFlow never receives raw footage until a browser-ready stream is provided.</p></div>}
+            <div className="gf-camera-choice-head">
+              <span className="gf-icon-badge" aria-hidden="true"><LayersIcon size={16} /></span>
+              <div><strong>CCTV stream</strong><p>Existing gym camera feed.</p></div>
+            </div>
+            <button type="button" className="gf-btn gf-btn--secondary" onClick={() => setShowCctvInfo((value) => !value)}>
+              <SlidersIcon size={14} />
+              <span>{showCctvInfo ? 'Hide details' : 'Configure stream'}</span>
+            </button>
+            {showCctvInfo && <div className="gf-camera-choice__details" role="note"><strong>Stream checklist</strong><ul><li>Camera name</li><li>HTTPS or HLS stream URL</li><li>Bridge RTSP / ONVIF locally</li></ul></div>}
           </article>
           <article className="gf-camera-choice">
-            <div><strong>Another device</strong><p>Pair a phone, tablet, or laptop as a camera.</p></div>
+            <div className="gf-camera-choice-head">
+              <span className="gf-icon-badge" aria-hidden="true"><SmartphoneIcon size={16} /></span>
+              <div><strong>Pair phone</strong><p>Use a phone or tablet via QR.</p></div>
+            </div>
             <button type="button" className="gf-btn gf-btn--secondary" disabled={cameraPairBusy} onClick={requestCameraPair}>{cameraPairBusy ? 'Creating QR…' : 'Show pairing QR'}</button>
             {cameraPairError && <p role="alert" className="gf-hint" style={{ color: 'var(--occupied)', margin: 0 }}>{cameraPairError}</p>}
           </article>
@@ -151,14 +177,12 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
           {selected && session.cameras.has(selected) && <><span className="gf-hint">Choose a station, then draw its zone.</span><button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={() => openSection('cameras')}>Map zones</button></>}
         </div>}
         <EquipmentAssist session={session} />
-        {session.config.equipment.length > 0 && <div className="gf-quick-equipment" aria-label="Choose a station to map"><strong>Station</strong><div className="gf-quick-equipment__list">{session.config.equipment.map((equipment) => <button key={equipment.id} type="button" className={session.selectedEquipmentId === equipment.id ? 'is-selected' : ''} onClick={() => { session.selectedEquipmentId = equipment.id; session.notify(); }}>{equipment.name}</button>)}</div></div>}
+        {session.config.equipment.length > 0 && <div className="gf-quick-equipment" aria-label="Choose a station to map"><strong>Station</strong><div className="gf-quick-equipment__list">{session.config.equipment.map((equipment) => <button key={equipment.id} type="button" className={session.selectedEquipmentId === equipment.id ? 'is-selected' : ''} onClick={() => { session.selectedEquipmentId = equipment.id; session.notify(); }}><EquipmentGlyph name={equipment.name} size={14} /><span>{equipment.name}</span></button>)}</div></div>}
       </section>
       <details className="gf-advanced-setup"><summary>More setup options</summary>
-      <details><summary>Advanced diagnostics</summary><p>Live synchronization reconnects automatically. Manual relay credentials are intentionally hidden from normal setup.</p><form onSubmit={(event) => { event.preventDefault(); session.connect(token); setToken(''); }} className="gf-form-row">
-        <label>Developer relay key<input aria-label="Developer relay key" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} placeholder="Only for local development" /></label>
-        <button type="submit">Connect advanced relay</button>
-        {session.publishing && <button type="button" onClick={() => session.disconnect()}>Pause sync</button>}
-      </form></details>
+      <details><summary>Sync &amp; workspace reset</summary><p>Live sync reconnects automatically when this page is open.</p>
+        {session.publishing && <button type="button" onClick={() => session.disconnect()}>Pause live sync</button>}
+        <div style={{ marginTop: 10 }}><InlineConfirm label="Clear local workspace" consequence="Stop all sources and clear this device's equipment, zones and session metrics?" onConfirm={() => session.reset()} /></div></details>
       <details className="gf-advanced-tools"><summary>Advanced source controls</summary>
         <label>Evidence mode<select value={session.mode} onChange={(event) => session.setMode(event.target.value as Mode)}>
           <option value="live">LIVE — recorded feeds excluded</option><option value="recorded">RECORDED — live feeds excluded</option><option value="mixed-demo">MIXED DEMO — non-contemporaneous sources</option>
@@ -182,7 +206,7 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
           <label>Consented local recording<input type="file" accept="video/*" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>
           <button type="button" disabled={session.busy || !file} onClick={() => { if (file) void session.addCamera(slot, name || 'Prerecorded view', { file }); }}>Start RECORDED fallback</button>
         </div>
-        <p className="gf-hint">Recordings are not uploaded for occupancy analysis. Select RECORDED mode to use recorded evidence; LIVE excludes it. Live cameras restore when browser permission allows. Reselect recorded files after reload.</p>
+        <p className="gf-hint">Recordings stay on this device. Choose RECORDED mode to use recorded evidence.</p>
         <details style={{ marginTop: 8 }}><summary>Source recovery</summary>
           <p className="gf-hint">Reconnect a saved device or use the recorded fallback only when the live camera is unavailable. Recorded footage is always labeled RECORDED.</p>
         </details>
@@ -216,7 +240,6 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
         {selected && session.selectedEquipmentId && <button type="button" onClick={() => session.saveZone({ id: `Z-${crypto.randomUUID()}`, cameraId: selected, equipmentId: session.selectedEquipmentId!, rect: { x: 0.1, y: 0.1, w: 0.3, h: 0.5 }, enabled: true })}>Add rectangle using numeric fields</button>}
       </fieldset>
       </details>
-      <details className="gf-advanced-tools"><summary>Advanced diagnostics</summary><p className="gf-hint">Internal identifiers and relay credentials stay out of the normal owner workflow. Use this only when troubleshooting a local installation.</p><InlineConfirm label="Clear local workspace" consequence="Stop all sources and clear this device's equipment, zones and session metrics?" onConfirm={() => session.reset()} /></details>
     </>}
     <dialog
       ref={addEquipmentDialogRef}
@@ -248,7 +271,7 @@ export function OwnerSetup({ session }: { session: OwnerSession }) {
               Add or pick a station, then drag over it on the camera preview.
             </p>
           </div>
-          <button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={() => { setShowAddEquipment(false); setDialogError(null); }}>Close</button>
+          <button type="button" className="gf-circle-icon-btn gf-circle-icon-btn--sm" aria-label="Close" onClick={() => { setShowAddEquipment(false); setDialogError(null); }}><XIcon size={16} /></button>
         </div>
         <label>
           Station

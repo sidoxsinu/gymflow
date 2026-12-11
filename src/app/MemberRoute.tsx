@@ -5,6 +5,8 @@ import { useSnapshot } from './useSnapshot.js';
 import { fitnessProfileSchema, memberSchema } from '../../shared/gym.js';
 import type { FitnessProfile, GymMember } from '../../shared/gym.js';
 import { gymRequest, useGym } from './gym-client.js';
+import { BrandWordmark } from '../ui/components.js';
+import { ChevronLeftIcon, DumbbellIcon, HomeIcon } from '../ui/icons.js';
 import { FitnessProfileForm } from './FitnessProfileForm.js';
 
 const memberKey = 'gymflow.membership.v1';
@@ -72,13 +74,16 @@ export default function MemberRoute({
     <main className="gf-join">
       <div className="gf-join-top">
         <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => (onNavigate ? onNavigate('/') : (window.location.href = '/'))}>
-          ← Back to GymFlow
+          <ChevronLeftIcon size={16} />
+          <span>Back to GymFlow</span>
         </button>
       </div>
-      <div className="gf-join-brand">GymFlow<span style={{ color: '#72974d' }}>.</span></div>
-      <span className="gf-eyebrow">{homeOnly ? 'YOUR SPACE. YOUR PACE.' : 'LESS WAITING. MORE MOVING.'}</span>
-      <h1>{homeOnly ? 'Build your home routine' : gym.gym ? `Welcome to ${gym.gym.name}` : 'Your workout starts here'}</h1>
-      <p>{homeOnly ? 'Tell us what you want to work towards. Choose your equipment and space when you create your plan.' : 'One quick profile. A workout that fits your goals, time and the equipment available now.'}</p>
+      <div className="gf-join-brand">
+        <BrandWordmark subtitle={homeOnly ? 'Home Workout' : 'Member App'} />
+      </div>
+      <span className="gf-eyebrow">{homeOnly ? 'AT HOME' : 'GYM MEMBER'}</span>
+      <h1>{homeOnly ? 'Home workout setup' : gym.gym ? `Join ${gym.gym.name}` : 'Join your gym'}</h1>
+      <p>{homeOnly ? 'Set your goal and session time.' : 'Set your profile to adapt workouts to live stations.'}</p>
       {(gym.gym || homeOnly) ? (
         <FitnessProfileForm
           machines={homeOnly ? [] : member.machines}
@@ -100,7 +105,8 @@ export default function MemberRoute({
         <p role="status">{gym.loaded ? 'The owner is setting up this gym. The joining form will appear automatically.' : 'Connecting to your gym…'}</p>
       )}
       <button className="gf-btn gf-btn--secondary" style={{ marginTop: 20, width: '100%' }} onClick={() => setHomeOnly(!homeOnly)}>
-        {homeOnly ? 'Join the gym instead' : 'Train at home instead'}
+        {homeOnly ? <DumbbellIcon size={16} /> : <HomeIcon size={16} />}
+        <span>{homeOnly ? 'Join the gym instead' : 'Train at home instead'}</span>
       </button>
       {gym.error && !homeOnly && <p role="status">{gym.error}</p>}
     </main>
@@ -138,23 +144,20 @@ export default function MemberRoute({
         <section className="gf-m-card">
           <h2>{membership ? 'Your fitness profile' : 'Your home profile'}</h2>
           <FitnessProfileForm key={membership?.member.id ?? 'home'} profile={profile} machines={membership ? member.machines : []} onSave={saveProfile} />
-          <div className="gf-row-actions">
-            <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={switchAccessMode}>
-              {membership ? 'Leave gym / switch member' : gym.gym ? `Join ${gym.gym.name}` : 'Return to onboarding'}
-            </button>
-            {onNavigate && (
-              <>
-                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/exercises')}>
-                  Exercise Library
-                </button>
-                <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/')}>
-                  Portal Home
-                </button>
-              </>
-            )}
-          </div>
         </section>
       }
+      profileLinks={onNavigate ? (
+        <div className="gf-row-actions">
+          <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/exercises')}>
+            Exercise Library
+          </button>
+          <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => onNavigate('/')}>
+            Portal Home
+          </button>
+        </div>
+      ) : undefined}
+      onLogout={switchAccessMode}
+      logoutLabel={membership ? 'Log out & leave gym' : gym.gym ? `Log out & join ${gym.gym.name}` : 'Log out of home mode'}
       error={member.error ?? message ?? (member.plan?.mode === 'home' ? null : connection.error)}
     />
   );

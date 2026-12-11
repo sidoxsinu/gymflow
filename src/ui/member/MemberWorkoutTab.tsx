@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PublicMachine, MachineStatus } from '../../../shared/api.js';
 import type { Exercise, RerouteProposal, WorkoutPlan } from '../../../shared/domain.js';
 import { ExerciseSetTracker } from './ExerciseSetTracker.js';
@@ -10,16 +10,22 @@ import {
   ChevronRightIcon,
   ClockIcon,
   EquipmentGlyph,
+  HomeIcon,
   LockIcon,
+  PlayIcon,
+  RefreshIcon,
+  SlidersIcon,
   SwapIcon,
   UnlockIcon,
 } from '../icons.js';
 import { StatusPill } from '../components.js';
+import { AnimatedContent, StaggerGroup } from '../motion.js';
 import { elapsedWorkoutSeconds } from './workoutTiming.js';
 import { manualSourceLabel } from './equipmentSource.js';
 import { homeExerciseBlock } from '../../features/home/home.js';
 import type { HomeSetup } from '../../features/home/home.js';
 import { getExerciseDetails } from '../../features/workout/exerciseCatalog.js';
+import { playUiSound } from '../sounds.js';
 
 function resolveExerciseStatus(
   exercise: Exercise,
@@ -130,6 +136,11 @@ export function MemberWorkoutTab({
     0,
   );
   const restLeftSec = restUntil > nowMs ? Math.ceil((restUntil - nowMs) / 1000) : 0;
+  const previousRestRef = useRef(restLeftSec);
+  useEffect(() => {
+    if (previousRestRef.current > 0 && restLeftSec === 0) playUiSound('success');
+    previousRestRef.current = restLeftSec;
+  }, [restLeftSec]);
 
   const orderChanged =
     recommendation !== null &&
@@ -153,7 +164,15 @@ export function MemberWorkoutTab({
 
   return (
     <div className="gf-m-stack">
-      {plan.mode === 'home' && <div className="gf-m-card"><strong>Home workout</strong><button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={onOpenPlan}>Edit setup</button></div>}
+      {plan.mode === 'home' && (
+        <div className="gf-m-card gf-home-mode-bar">
+          <span className="gf-section-heading-icon"><HomeIcon size={16} /><strong>Home workout</strong></span>
+          <button type="button" className="gf-btn gf-btn--secondary gf-btn--compact" onClick={onOpenPlan}>
+            <SlidersIcon size={14} />
+            <span>Edit setup</span>
+          </button>
+        </div>
+      )}
       <section className="gf-m-card gf-m-workout-summary" aria-label="Workout timing summary">
         <div className="gf-ring-wrap">
           <svg width="68" height="68" viewBox="0 0 68 68" aria-hidden="true">
@@ -255,6 +274,7 @@ export function MemberWorkoutTab({
         </div>
       )}
 
+      <StaggerGroup triggerKey={`${plan.id}-${plan.revision}`} selector=".gf-m-queue-slot" distance={10} stagger={0.04}>
       <ol className="gf-m-queue">
         {plan.exercises.map((exercise, index) => {
           const isCompleted = exercise.state === 'completed';
@@ -373,6 +393,7 @@ export function MemberWorkoutTab({
                         disabled={!canStart}
                         onClick={() => onStart(exercise.id)}
                       >
+                        {canStart && <PlayIcon size={14} />}
                         <span>
                           {canStart
                             ? 'Start Exercise'
@@ -430,8 +451,8 @@ export function MemberWorkoutTab({
               </div>
 
               {showRerouteAfterThis && recommendation && (
-                <section className="gf-reroute-card" aria-label="Reroute suggestion">
-                  <div className="gf-reroute-top">
+                <AnimatedContent as="section" className="gf-reroute-card" triggerKey={recommendation.id} distance={10} duration={0.28}>
+                  <div className="gf-reroute-top" aria-label="Reroute suggestion">
                     <div className="gf-reroute-icon" aria-hidden="true">
                       <SwapIcon size={18} />
                     </div>
@@ -454,12 +475,13 @@ export function MemberWorkoutTab({
                       .map((id) => nameById.get(id) ?? id)
                       .join(' → ')}
                   </span>
-                </section>
+                </AnimatedContent>
               )}
             </li>
           );
         })}
       </ol>
+      </StaggerGroup>
 
       {onClearPlan && completedCount < totalCount && (
         <section className="gf-m-card" aria-label="Manage active workout">
@@ -471,7 +493,10 @@ export function MemberWorkoutTab({
             </div>
           ) : (
             <div className="gf-row-actions">
-              <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setConfirmEnd(true)}>End / reset workout</button>
+              <button type="button" className="gf-btn gf-btn--secondary gf-btn--sm" onClick={() => setConfirmEnd(true)}>
+                <RefreshIcon size={14} />
+                <span>End / reset workout</span>
+              </button>
             </div>
           )}
         </section>

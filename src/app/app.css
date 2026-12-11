@@ -209,10 +209,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   font-size: 13px;
   color: var(--muted);
-  margin-bottom: 12px;
+  margin-bottom: -8px;
 }
 .gf-owner-breadcrumb a { color: var(--text); text-decoration: none; font-weight: 500; }
 .gf-owner-breadcrumb a:hover { text-decoration: underline; }
@@ -245,84 +245,6 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
-}
-
-/* Interactive Landing Hero Simulator */
-.gf-landing-hero--split {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: 24px;
-  align-items: center;
-}
-.gf-hero-sim {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.gf-hero-sim-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.gf-hero-sim-stations {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.gf-hero-sim-tile {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  transition: border-color 0.25s ease, transform 0.2s ease;
-}
-.gf-hero-sim-tile.is-busy { border-color: #e6b8b3; }
-.gf-hero-sim-tile.is-free { border-color: #cde3a1; }
-.gf-hero-sim-queue {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.gf-hero-reroute {
-  background: #f2f9e2;
-  border: 1px solid #cce699;
-  border-radius: 12px;
-  padding: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.gf-hero-reroute-copy {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-.gf-hero-reroute-copy p,
-.gf-hero-active-move p {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--muted);
-}
-.gf-hero-active-move {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 12px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 /* Toasts & Popups */
@@ -546,5 +468,61 @@
   .gf-library-grid,
   .gf-demo-layout {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ReactBits + GSAP & View Transition motion utilities */
+.gf-click-spark-root {
+  position: relative;
+  min-height: 100%;
+}
+.gf-click-spark-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9999;
+}
+.gf-split-text {
+  display: block;
+}
+.gf-split-clip {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+}
+.gf-split-word {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+.gf-magnet {
+  display: inline-flex;
+  will-change: transform;
+}
+.gf-magnet--full {
+  display: flex;
+  width: 100%;
+}
+
+@keyframes gfViewFadeOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes gfViewFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+::view-transition-old(root) {
+  animation: gfViewFadeOut 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(root) {
+  animation: gfViewFadeIn 240ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

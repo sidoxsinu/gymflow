@@ -93,9 +93,10 @@ export default function DemoSandboxRoute({ onNavigate }: { onNavigate: (path: st
 
   function toggleStation(id: string) {
     const nextStatus = statuses[id] === 'occupied' ? 'available' : 'occupied';
+    const label = machines.find((item) => item.id === id)?.name ?? id;
     setStatuses((prev) => ({ ...prev, [id]: nextStatus }));
     setRevision((r) => r + 1);
-    pushToast(`${id} marked ${nextStatus}`, nextStatus === 'occupied' ? 'info' : 'success');
+    pushToast(`${label} marked ${nextStatus}`, nextStatus === 'occupied' ? 'info' : 'success');
   }
 
   function applyResult(res: PlanResult) {
@@ -149,9 +150,9 @@ export default function DemoSandboxRoute({ onNavigate }: { onNavigate: (path: st
             <button
               type="button"
               className="gf-btn gf-btn--secondary gf-btn--sm"
-              onClick={() => setFloorPreset({ M001: 'occupied', M002: 'available', M003: 'available', M004: 'available' }, 'Chest Press occupied — check Reroute Suggestion!')}
+              onClick={() => setFloorPreset({ M001: 'occupied', M002: 'available', M003: 'available', M004: 'available' }, 'Bench press occupied — check Reroute Suggestion!')}
             >
-              Busy Chest Press
+              Busy Bench Press
             </button>
             <button
               type="button"

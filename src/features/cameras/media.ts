@@ -16,9 +16,33 @@ export function cameraError(error: unknown): string {
   if (name === 'OverconstrainedError') return 'Selected camera is unavailable. Refresh devices and select another.';
   return error instanceof Error ? error.message : 'Camera could not start';
 }
+const CAMERA_REQUEST_TIMEOUT_MS = 12_000;
+async function requestMedia(constraints: MediaStreamConstraints): Promise<MediaStream> {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access requires HTTPS or localhost.');
+  let timedOut = false;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const request = navigator.mediaDevices.getUserMedia(constraints).then((stream) => {
+    // A browser may resolve a permission prompt after our timeout. Do not leave
+    // that late stream running in the background.
+    if (timedOut) stream.getTracks().forEach((track) => track.stop());
+    return stream;
+  });
+  try {
+    return await Promise.race([
+      request,
+      new Promise<MediaStream>((_, reject) => {
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          reject(new Error('Camera permission request timed out. Allow camera access, then retry.'));
+        }, CAMERA_REQUEST_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
+  }
+}
 export async function enumerateCameras(): Promise<MediaDeviceInfo[]> {
-  if (!navigator.mediaDevices) throw new Error('Camera access requires HTTPS or localhost.');
-  const temporary = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  const temporary = await requestMedia({ video: true, audio: false });
   try { return (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'videoinput'); }
   finally { temporary.getTracks().forEach((track) => track.stop()); }
 }
@@ -81,7 +105,7 @@ export async function openCamera(id: string, name: string, input: { deviceId: st
   }
   try {
     if ('deviceId' in input) {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { ...(input.deviceId ? { deviceId: { exact: input.deviceId } } : {}), width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } }, audio: false });
+      stream = await requestMedia({ video: { ...(input.deviceId ? { deviceId: { exact: input.deviceId } } : {}), width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } }, audio: false });
       video.srcObject = stream;
       runtime.deviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId || input.deviceId;
       stream.getVideoTracks().forEach((track) => {
